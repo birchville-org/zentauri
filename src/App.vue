@@ -919,6 +919,19 @@ const saveStatus = computed(() => {
   };
 });
 
+function handleOpenDemo(payload: { title: string; content: string }) {
+  if (workMode.value !== "markdown") {
+    setWorkMode("markdown");
+  }
+  openTab(
+    payload.title,
+    `untitled://demo-${Date.now()}-${payload.title}`,
+    payload.content,
+  );
+  showExplorerView();
+  focusEditor();
+}
+
 function handleToggleTransliteration(scheme: "iast" | "hk") {
   if (editorRef.value) {
     editorRef.value.toggleTransliteration(scheme);
@@ -2734,7 +2747,7 @@ async function handleCopyHtml() {
 <template>
   <main class="flex flex-col h-screen w-screen overflow-hidden bg-app-bg text-app-text print:h-auto print:w-auto print:overflow-visible print:bg-white print:text-black">
     <Settings class="print:hidden" :isOpen="showSettings" @close="handleSettingsClose" @update="handleSettingsUpdate" @check-updates="handleCheckUpdatesFromSettings" />
-    <HelpSystem class="print:hidden" :isOpen="showHelpSystem" @close="showHelpSystem = false" @open-url="openExternalUrl" />
+    <HelpSystem class="print:hidden" :isOpen="showHelpSystem" @close="showHelpSystem = false" @open-url="openExternalUrl" @open-demo="handleOpenDemo" />
     <UpdateNotification ref="updateNotificationRef" class="print:hidden" />
     
     <!-- Toolbar -->
@@ -2801,38 +2814,16 @@ async function handleCopyHtml() {
       <!-- Unified View Mode & Representation Action Toolbar -->
       <div class="flex items-center bg-app-bg p-1 rounded-md border border-app-border shadow-xs z-10 relative ml-auto">
 
-        <!-- Group 1: Sub-Views (Source | Split) when in Markdown Authoring Mode -->
-        <div v-if="workMode === 'markdown'" class="flex items-center gap-0.5">
-          <!-- Source Mode Button -->
+        <!-- Group 1: Split Preview Toggle when in Markdown Authoring Mode -->
+        <div v-if="workMode === 'markdown'" class="flex items-center">
+          <!-- Split Mode Toggle Button -->
           <div class="relative group/tooltip inline-flex items-center">
             <button 
-              @click="setViewMode('source')" 
-              class="w-7 h-7 flex items-center justify-center rounded transition-colors cursor-pointer bg-app-bg"
-              :class="viewMode === 'source' ? 'text-amber-600 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover'"
-              aria-label="Source Mode"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="16 18 22 12 16 6"/>
-                <polyline points="8 6 2 12 8 18"/>
-              </svg>
-            </button>
-
-            <!-- Balloon Tooltip -->
-            <div class="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover/tooltip:opacity-100 translate-y-1 group-hover/tooltip:translate-y-0 transition-all duration-150 delay-0 group-hover/tooltip:delay-150 z-50 flex flex-col items-center whitespace-nowrap">
-              <div class="w-2 h-2 -mb-1 rotate-45 bg-[#18181b] dark:bg-[#0f1e35] border-t border-l border-slate-700/60 dark:border-slate-600/60"></div>
-              <div class="px-2 py-1 text-[11px] font-medium rounded shadow-xl bg-[#18181b] text-slate-100 dark:bg-[#0f1e35] dark:text-[#e8e0d3] border border-slate-700/60 dark:border-slate-600/60 leading-tight">
-                Source Mode
-              </div>
-            </div>
-          </div>
-
-          <!-- Split Mode Button -->
-          <div class="relative group/tooltip inline-flex items-center">
-            <button 
-              @click="setViewMode('split')" 
+              @click="setViewMode(viewMode === 'split' ? 'source' : 'split')" 
               class="w-7 h-7 flex items-center justify-center rounded transition-colors cursor-pointer bg-app-bg"
               :class="viewMode === 'split' ? 'text-amber-600 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover'"
               aria-label="Split Mode"
+              :aria-pressed="viewMode === 'split'"
             >
               <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect width="18" height="18" x="3" y="3" rx="2"/>
@@ -2844,7 +2835,7 @@ async function handleCopyHtml() {
             <div class="pointer-events-none absolute top-full mt-2 left-1/2 -translate-x-1/2 opacity-0 group-hover/tooltip:opacity-100 translate-y-1 group-hover/tooltip:translate-y-0 transition-all duration-150 delay-0 group-hover/tooltip:delay-150 z-50 flex flex-col items-center whitespace-nowrap">
               <div class="w-2 h-2 -mb-1 rotate-45 bg-[#18181b] dark:bg-[#0f1e35] border-t border-l border-slate-700/60 dark:border-slate-600/60"></div>
               <div class="px-2 py-1 text-[11px] font-medium rounded shadow-xl bg-[#18181b] text-slate-100 dark:bg-[#0f1e35] dark:text-[#e8e0d3] border border-slate-700/60 dark:border-slate-600/60 leading-tight">
-                Split Mode (Editor + Preview)
+                {{ viewMode === 'split' ? 'Split Mode (Active — Click for Source Only)' : 'Source Only (Click for Split Mode)' }}
               </div>
             </div>
           </div>

@@ -1,7 +1,12 @@
+import katexDemo from "../assets/demos/katex-demo.md?raw";
+import mermaidDemo from "../assets/demos/mermaid-demo.md?raw";
+
 export interface HelpChapter {
   id: string;
   title: string;
   content: string;
+  isDemo?: boolean;
+  demoFilename?: string;
 }
 
 const welcomeContent = `# Welcome to Zentauri
@@ -254,5 +259,19 @@ export const HELP_CHAPTERS: HelpChapter[] = [
     id: "developer_guide",
     title: "Developer Guide",
     content: developerGuideContent,
+  },
+  {
+    id: "demo_katex",
+    title: "Demo: KaTeX Math",
+    content: katexDemo,
+    isDemo: true,
+    demoFilename: "katex-demo.md",
+  },
+  {
+    id: "demo_mermaid",
+    title: "Demo: Mermaid Diagrams",
+    content: mermaidDemo,
+    isDemo: true,
+    demoFilename: "mermaid-demo.md",
   },
 ];

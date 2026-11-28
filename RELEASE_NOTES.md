@@ -1,3 +1,14 @@
+# Release Notes — ZenTauri v2.1.1
+
+ZenTauri v2.1.1 is a usability patch release streamlining the Split Mode toolbar toggle and adding bundled KaTeX and Mermaid demo chapters to the Help manual.
+
+## Improvements & Fixes (v2.1.1)
+
+* **Split Mode Toolbar Toggle (`App.vue`):** Removed the redundant `<>` Source Mode button next to the Split Mode icon; the Split Mode button now directly toggles between `split` and `source` views (`aria-pressed`).
+* **Bundled KaTeX & Mermaid Demo Chapters (`HelpSystem.vue`, `helpContent.ts`):** Added `src/assets/demos/katex-demo.md` and `src/assets/demos/mermaid-demo.md` (covering all 10 Pele-verified diagram types) into the Help dialog with **Copy Source** and **Open as Tab** actions.
+
+---
+
 # Release Notes — ZenTauri v2.1.0
 
 ZenTauri v2.1.0 introduces desktop ergonomics and navigation enhancements for Markdown Authoring and Comparison workflows.

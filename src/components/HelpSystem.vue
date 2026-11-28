@@ -7,14 +7,43 @@ const props = defineProps<{ isOpen: boolean }>();
 const emit = defineEmits<{
   (e: "close"): void;
   (e: "open-url", url: string): void;
+  (e: "open-demo", payload: { title: string; content: string }): void;
 }>();
 
 const activeChapterId = ref(HELP_CHAPTERS[0].id);
+const copiedDemo = ref(false);
+let copyTimer: ReturnType<typeof setTimeout> | null = null;
 
-const activeChapterContent = computed(() => {
-  const chapter = HELP_CHAPTERS.find((c) => c.id === activeChapterId.value);
-  return chapter ? chapter.content : "";
-});
+const activeChapter = computed(
+  () => HELP_CHAPTERS.find((c) => c.id === activeChapterId.value) ?? null,
+);
+
+const activeChapterContent = computed(() => activeChapter.value?.content ?? "");
+
+async function copyDemoSource() {
+  if (!activeChapterContent.value) return;
+  try {
+    await navigator.clipboard.writeText(activeChapterContent.value);
+    copiedDemo.value = true;
+    if (copyTimer) clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => {
+      copiedDemo.value = false;
+      copyTimer = null;
+    }, 2000);
+  } catch (err) {
+    console.error("Failed to copy demo source:", err);
+  }
+}
+
+function openDemoInTab() {
+  const chapter = activeChapter.value;
+  if (!chapter) return;
+  emit("open-demo", {
+    title: chapter.demoFilename || `${chapter.id}.md`,
+    content: chapter.content,
+  });
+  emit("close");
+}
 
 function handleOpenUrl(url: string) {
   emit("open-url", url);
@@ -33,6 +62,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   window.removeEventListener("keydown", handleKeydown);
+  if (copyTimer) clearTimeout(copyTimer);
 });
 </script>
 
@@ -81,6 +111,32 @@ onUnmounted(() => {
           </svg>
         </button>
         
+        <!-- Demo Action Bar -->
+        <div
+          v-if="activeChapter?.isDemo"
+          class="flex-none px-4 py-2 pr-14 border-b border-app-border bg-app-bg-secondary flex items-center justify-between gap-2"
+        >
+          <span class="text-xs font-mono text-app-text-muted truncate">
+            {{ activeChapter.demoFilename || activeChapter.title }}
+          </span>
+          <div class="flex items-center gap-2 flex-none">
+            <button
+              type="button"
+              @click="copyDemoSource"
+              class="h-7 px-2.5 rounded-md border border-app-border bg-app-bg hover:bg-app-bg-hover text-xs font-medium text-app-text transition-colors cursor-pointer"
+            >
+              {{ copiedDemo ? "Copied ✓" : "Copy Source" }}
+            </button>
+            <button
+              type="button"
+              @click="openDemoInTab"
+              class="h-7 px-2.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white dark:bg-amber-500 dark:hover:bg-amber-400 dark:text-slate-950 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              Open as Tab
+            </button>
+          </div>
+        </div>
+
         <!-- Rendered Markdown Content using existing Preview component -->
         <div class="flex-1 overflow-hidden relative">
           <Preview :source="activeChapterContent" @open-url="handleOpenUrl" />

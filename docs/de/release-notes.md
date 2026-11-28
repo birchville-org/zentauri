@@ -4,6 +4,12 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.1
+- **Split-Mode-Toggle in der Toolbar (`App.vue`):** Redundanten `<>`-Button (Source Mode) entfernt; der Split-Button schaltet nun direkt zwischen `split` und `source` um (`aria-pressed`).
+- **KaTeX- & Mermaid-Demo-Kapitel im Hilfedialog (`HelpSystem.vue`, `helpContent.ts`):** Integriert `katex-demo.md` und `mermaid-demo.md` (alle 10 mit Pele verifizierten Diagrammtypen) in den Hilfedialog inklusive **Copy Source** und **Open as Tab**.
+
+---
+
 ### ZenTauri v2.1.0
 - **Dokument-Outline / TOC-Sidebar (`OutlinePanel.vue`, `outline.ts`):** Neues Sidebar-Panel in Modus 1 für `H1`–`H6`-Überschriften (überspringt Frontmatter und Fenced-Codeblocks) mit Direktsprung in die Editor-Zeile.
 - **Natives Untermenü `File > Open Recent`:** Verwaltet bis zu 10 erfolgreich geöffnete Dateien inkl. `Path::is_file()`-Prüfung im Backend sowie *Clear Recent*.

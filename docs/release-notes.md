@@ -4,6 +4,12 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.1
+- **Split Mode Toolbar Toggle (`App.vue`):** Removed the redundant `<>` Source Mode button; the Split Mode button now directly toggles between `split` and `source` views with `aria-pressed` state.
+- **Bundled KaTeX & Mermaid Demo Chapters (`HelpSystem.vue`, `helpContent.ts`):** Integrated `katex-demo.md` and `mermaid-demo.md` (all 10 Pele-verified diagram types) into the Help dialog with **Copy Source** and **Open as Tab** actions.
+
+---
+
 ### ZenTauri v2.1.0
 - **Document Outline / TOC Sidebar (`OutlinePanel.vue`, `outline.ts`):** New Activity Bar panel in Mode 1 listing `H1`–`H6` headings (skipping frontmatter and fenced code blocks) with direct jump-to-line navigation.
 - **Native `File > Open Recent` Submenu:** Tracks up to 10 successfully opened files across sessions with `Path::is_file()` verification and *Clear Recent*.
