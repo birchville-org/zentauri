@@ -1,3 +1,18 @@
+# Release Notes — ZenTauri v2.1.0
+
+ZenTauri v2.1.0 introduces desktop ergonomics and navigation enhancements for Markdown Authoring and Comparison workflows.
+
+## Features & Improvements (v2.1.0)
+
+* **Document Outline / TOC Sidebar (`OutlinePanel.vue`, `outline.ts`):** Added a Mode 1 Activity Bar toggle and sidebar panel displaying ATX headings (`H1`–`H6`) while skipping YAML frontmatter and fenced code blocks (respecting fence length), with 1-click jump-to-line in CodeMirror 6.
+* **Open Recent (`File > Open Recent`):** Native dynamic submenu tracking up to 10 successfully loaded files (`localStorage` + Rust `update_recent_files` with `Path::is_file()` validation) plus *Clear Recent*.
+* **Export Again (`File > Export Again`, `Cmd/Ctrl+Alt+E`):** Per-tab re-export of the last Typst PDF or standalone HTML target without re-opening the save dialog (falls back to the save dialog for tabs without a prior export).
+* **Always on Top (`Window > Always on Top`):** Native `CheckMenuItem` in the Window menu to pin the main window above other applications.
+* **Cleaner Comparison Mode Activity Bar:** Automatically hides the four document export/print buttons above Settings when `pdf-qa` comparison mode is active.
+* **Backlog & Documentation:** Added `PDF -> Markdown Ingest` (`v2.1.0` target) to `BACKLOG.md` and `docs/` roadmaps, and updated the user guides and `README.md`.
+
+---
+
 # Release Notes — ZenTauri v2.0.2
 
 ZenTauri v2.0.2 is a usability and stability patch release improving OS file-open routing, window geometry persistence, and comparison-mode reloading.

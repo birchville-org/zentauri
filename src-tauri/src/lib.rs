@@ -386,7 +386,79 @@ fn reveal_in_explorer(path: &str) -> Result<(), String> {
 }
 
 use std::sync::Arc;
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+
+struct RecentFilesState {
+    menu: Mutex<Option<Submenu<tauri::Wry>>>,
+    paths: Mutex<Vec<String>>,
+}
+
+impl Default for RecentFilesState {
+    fn default() -> Self {
+        Self {
+            menu: Mutex::new(None),
+            paths: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+fn rebuild_recent_menu(app: &tauri::AppHandle, paths: &[String]) -> Result<(), String> {
+    let state = app.state::<RecentFilesState>();
+    {
+        let mut stored = state.paths.lock().map_err(|e| e.to_string())?;
+        *stored = paths.to_vec();
+    }
+    let menu_guard = state.menu.lock().map_err(|e| e.to_string())?;
+    let Some(submenu) = menu_guard.as_ref() else {
+        return Ok(());
+    };
+
+    if let Ok(existing) = submenu.items() {
+        for item in existing {
+            let _ = submenu.remove(&item);
+        }
+    }
+
+    if paths.is_empty() {
+        let empty_item = MenuItem::with_id(app, "recent_empty", "No Recent Files", false, None::<String>)
+            .map_err(|e| e.to_string())?;
+        submenu.append(&empty_item).map_err(|e| e.to_string())?;
+    } else {
+        for (idx, path) in paths.iter().take(10).enumerate() {
+            let p = Path::new(path);
+            let name = p.file_name().and_then(|n| n.to_str()).unwrap_or(path);
+            let parent = p
+                .parent()
+                .and_then(|par| par.file_name())
+                .and_then(|n| n.to_str());
+            let label = match parent {
+                Some(dir) if !dir.is_empty() => format!("{name} — {dir}"),
+                _ => name.to_string(),
+            };
+            let item = MenuItem::with_id(
+                app,
+                format!("recent_file:{idx}"),
+                label,
+                true,
+                None::<String>,
+            )
+            .map_err(|e| e.to_string())?;
+            submenu.append(&item).map_err(|e| e.to_string())?;
+        }
+        let sep = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
+        submenu.append(&sep).map_err(|e| e.to_string())?;
+        let clear_item = MenuItem::with_id(app, "clear_recent_files", "Clear Recent", true, None::<String>)
+            .map_err(|e| e.to_string())?;
+        submenu.append(&clear_item).map_err(|e| e.to_string())?;
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+fn update_recent_files(app: tauri::AppHandle, paths: Vec<String>) -> Result<(), String> {
+    rebuild_recent_menu(&app, &paths)
+}
 use notify::{Config, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::tray::TrayIconBuilder;
 use tauri::Emitter;
@@ -958,6 +1030,7 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(PendingOpenFiles::default())
         .manage(WorkspaceWatcher::default())
+        .manage(RecentFilesState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -1019,7 +1092,8 @@ pub fn run() {
             exit_app,
             transliterate_sanskrit,
             toggle_transliteration_scheme,
-            ingest_document
+            ingest_document,
+            update_recent_files
         ])
         .setup(|app| {
             // Process initial CLI args on launch
@@ -1035,6 +1109,17 @@ pub fn run() {
             }
 
             // -- Build File Menu --
+            let recent_menu = Submenu::with_id_and_items(
+                app,
+                "open_recent",
+                "Open Recent",
+                true,
+                &[&MenuItem::with_id(app, "recent_empty", "No Recent Files", false, None::<String>)?],
+            )?;
+            if let Ok(mut guard) = app.state::<RecentFilesState>().menu.lock() {
+                *guard = Some(recent_menu.clone());
+            }
+
             let file_menu = Submenu::with_items(
                 app,
                 "File",
@@ -1044,6 +1129,7 @@ pub fn run() {
                     &MenuItem::with_id(app, "new_folder", "New Folder", true, Some("CmdOrCtrl+Shift+N"))?,
                     &PredefinedMenuItem::separator(app)?,
                     &MenuItem::with_id(app, "open_file", "Open File...", true, Some("CmdOrCtrl+O"))?,
+                    &recent_menu,
                     &MenuItem::with_id(app, "open_folder", "Open Folder...", true, Some("CmdOrCtrl+Shift+O"))?,
                     &MenuItem::with_id(app, "close_folder", "Close Folder", true, Some("CmdOrCtrl+Shift+W"))?,
                     &PredefinedMenuItem::separator(app)?,
@@ -1053,6 +1139,7 @@ pub fn run() {
                     &PredefinedMenuItem::separator(app)?,
                     &MenuItem::with_id(app, "export_pdf", "Export PDF via Typst...", true, Some("CmdOrCtrl+P"))?,
                     &MenuItem::with_id(app, "export_html", "Export Standalone HTML...", true, Some("CmdOrCtrl+Shift+H"))?,
+                    &MenuItem::with_id(app, "export_again", "Export Again", true, Some("CmdOrCtrl+Alt+E"))?,
                     &MenuItem::with_id(app, "copy_html", "Copy HTML to Clipboard", true, None::<String>)?,
                     &PredefinedMenuItem::separator(app)?,
                     #[cfg(not(target_os = "macos"))]
@@ -1109,6 +1196,14 @@ pub fn run() {
             )?;
 
             // -- Build Window Menu --
+            let always_on_top_item = CheckMenuItem::with_id(
+                app,
+                "always_on_top",
+                "Always on Top",
+                true,
+                false,
+                None::<String>,
+            )?;
             let window_menu = Submenu::with_items(
                 app,
                 "Window",
@@ -1116,6 +1211,8 @@ pub fn run() {
                 &[
                     &PredefinedMenuItem::minimize(app, None)?,
                     &PredefinedMenuItem::maximize(app, None)?,
+                    &PredefinedMenuItem::separator(app)?,
+                    &always_on_top_item,
                 ],
             )?;
 
@@ -1172,6 +1269,7 @@ pub fn run() {
                     | "print"
                     | "export_pdf"
                     | "export_html"
+                    | "export_again"
                     | "copy_html"
                     | "transliterate_devanagari"
                     | "transliterate_hk"
@@ -1197,7 +1295,39 @@ pub fn run() {
                     "quit_app" => {
                         trigger_graceful_quit(app_handle);
                     }
-                    _ => {}
+                    "always_on_top" => {
+                        let checked = always_on_top_item.is_checked().unwrap_or(false);
+                        if let Some(window) = app_handle.get_webview_window("main") {
+                            let _ = window.set_always_on_top(checked);
+                        }
+                    }
+                    "clear_recent_files" => {
+                        let _ = rebuild_recent_menu(app_handle, &[]);
+                        let _ = app_handle.emit("menu-event", "clear_recent_files");
+                    }
+                    other => {
+                        if let Some(idx_str) = other.strip_prefix("recent_file:") {
+                            if let Ok(idx) = idx_str.parse::<usize>() {
+                                let target_path = app_handle
+                                    .try_state::<RecentFilesState>()
+                                    .and_then(|st| {
+                                        st.paths.lock().ok().and_then(|p| p.get(idx).cloned())
+                                    });
+                                if let Some(path) = target_path {
+                                    let p = Path::new(&path);
+                                    if p.is_file() {
+                                        let _ = app_handle.fs_scope().allow_file(p);
+                                        let _ = app_handle.emit("open-files-batch", vec![path]);
+                                        if let Some(window) = app_handle.get_webview_window("main") {
+                                            let _ = window.show();
+                                            let _ = window.unminimize();
+                                            let _ = window.set_focus();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             });
 

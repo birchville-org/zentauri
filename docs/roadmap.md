@@ -27,6 +27,7 @@ This document provides transparent tracking of features currently in development
 | **Synchronous Diagrams (Pele)** | ✅ **Active (v1.10.0+)** | v1.10.0 | Zero-lag synchronous Mermaid-compatible renderer via `pele.run` (~2.5 MB bundle reduction) |
 | **DOCX Export & CriticMarkup** | 📋 **Backlog / Conceived** | v2.1.0 | Scholarly `.docx` export template and CodeMirror CriticMarkup track-changes visualization |
 | **TEI-P5 Export (Mode 2)** | 📋 **Backlog / Conceived** | v2.1.0 | Automated Rust compilation from `book.json` Master-JSON to TEI-P5 XML and Typst-PDF |
+| **PDF -> Markdown Ingest** | 📋 **Backlog / Conceived** | v2.1.0 | Dedicated text-PDF conversion into a new `.md` editor tab (File menu, Dual Viewer & context menu) |
 | **QA Reference Dual-Pane** | 📋 **Backlog / Parked (v1.3.0)** | v2.2.0 | Text-based dual-pane comparison (parked in v1.3.0 in favor of Mode 3: Dual PDF QA) |
 
 ---

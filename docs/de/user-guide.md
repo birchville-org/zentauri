@@ -86,7 +86,8 @@ Dieses Handbuch ist in sechs methodische Hauptteile untergliedert. Aktive Funkti
 ## 🛠️ Praxisleitfaden zu den aktiven Kernfunktionen
 
 ### 1. Benutzeroberfläche & Navigation (Teil I)
-- **ActivityBar (Linke Randleiste):** Bietet schnellen Wechsel zwischen Explorer, Suche, Cheatsheet und den Work-Modes.
+- **ActivityBar (Linke Randleiste):** Bietet schnellen Wechsel zwischen Explorer, Suche, Dokument-Outline (Überschriftenbaum in Modus 1), Cheatsheet und Einstellungen. Im Vergleichsmodus (Modus 3) werden die vier Export-/Druck-Buttons oberhalb des Zahnrads automatisch ausgeblendet.
+- **Menü-Komfortfunktionen (`Open Recent`, `Export Again`, `Always on Top`):** Zugriff auf bis zu 10 zuletzt geöffnete Dateien über `File > Open Recent`, erneutes Ausführen des letzten PDF- oder HTML-Exports für den aktiven Tab ohne Speicherdialog über `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`) sowie Fenster-Fixierung über `Window > Always on Top`.
 - **Split-Pane & flexibler Trenner:** Synchronisierte Ansicht mit CodeMirror 6 auf der linken Seite und der Live-Vorschau auf der rechten Seite. Die vertikale Trennlinie lässt sich per Drag & Drop stufenlos verschieben (Doppelklick setzt das Breitenverhältnis auf 50/50 zurück).
 - **Automatischer Zeilenumbruch (Soft-Wrap):** Der Text im Editor bricht standardmäßig dynamisch an der aktuellen Pane-Breite um. Dies kann in den Einstellungen (⚙️) nach Bedarf ein- oder ausgeschaltet werden.
 - **Dateibaum:** Inline-Umbenennen und Anlegen von Notizen ohne störende Modaldialoge (`Enter` bestätigt, `Escape` bricht ab).

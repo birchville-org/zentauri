@@ -4,6 +4,16 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.0
+- **Document Outline / TOC Sidebar (`OutlinePanel.vue`, `outline.ts`):** New Activity Bar panel in Mode 1 listing `H1`–`H6` headings (skipping frontmatter and fenced code blocks) with direct jump-to-line navigation.
+- **Native `File > Open Recent` Submenu:** Tracks up to 10 successfully opened files across sessions with `Path::is_file()` verification and *Clear Recent*.
+- **Per-Tab `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`):** Repeats the active tab's last Typst PDF or HTML export directly without prompting again.
+- **Window Pinning (`Window > Always on Top`):** Native `CheckMenuItem` to keep ZenTauri above other windows.
+- **Focused Comparison Mode Sidebar:** Hides the four document export/print buttons above Settings while in `pdf-qa` mode.
+- **Backlog & Docs:** Recorded `PDF -> Markdown Ingest` in `BACKLOG.md` / roadmaps and updated the user guides.
+
+---
+
 ### ZenTauri v2.0.2
 - **Finder / OS File-Open Routing:** Opening `.md` / `.markdown` files from Finder or importing Office documents (`.docx`, `.odt`, `.rtf`, `.epub`) now reliably switches to Markdown Authoring (Mode 1) even if Mode 2 or Mode 3 was active previously, while keeping in-app drag-and-drop into Mode 3 intact.
 - **Persistent Window Geometry:** Added `tauri-plugin-window-state` (excluding `StateFlags::VISIBLE` for macOS hide-on-close compatibility, with explicit save on close/quit) to restore the last valid window position and size on launch.

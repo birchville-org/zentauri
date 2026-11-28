@@ -13,6 +13,7 @@ import Cheatsheet from "./components/Cheatsheet.vue";
 import Editor, { type CursorInfo } from "./components/Editor.vue";
 import EditorRibbon from "./components/EditorRibbon.vue";
 import FileTree from "./components/FileTree.vue";
+import OutlinePanel from "./components/OutlinePanel.vue";
 import Preview from "./components/Preview.vue";
 import SearchPanel from "./components/SearchPanel.vue";
 import StatusBar from "./components/StatusBar.vue";
@@ -607,8 +608,25 @@ const isLivePreview = computed(() => viewMode.value === "live");
 
 const showCheatsheet = ref(false);
 const showSearch = ref(false);
+const showOutline = ref(false);
 const showExplorer = ref(true);
 const showSettings = ref(false);
+const recentFiles = ref<string[]>(
+  (() => {
+    try {
+      const raw = localStorage.getItem("zentauri-recent-files");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed)
+        ? parsed.filter((p): p is string => typeof p === "string").slice(0, 10)
+        : [];
+    } catch {
+      return [];
+    }
+  })(),
+);
+const lastExportByTab = ref<
+  Record<string, { format: "pdf" | "html"; path: string }>
+>({});
 const updateNotificationRef = ref<InstanceType<
   typeof UpdateNotification
 > | null>(null);
@@ -910,6 +928,7 @@ function handleToggleTransliteration(scheme: "iast" | "hk") {
 const activeActivityView = computed(() => {
   if (showSettings.value) return "settings";
   if (showCheatsheet.value) return "cheatsheet";
+  if (showOutline.value) return "outline";
   if (showSearch.value) return "search";
   if (showExplorer.value) return "explorer";
   return null;
@@ -921,26 +940,37 @@ function handleActivityToggle(view: string) {
     showSettings.value = false;
     showCheatsheet.value = false;
     showSearch.value = false;
+    showOutline.value = false;
   } else if (view === "settings") {
     showSettings.value = !showSettings.value;
     showExplorer.value = false;
     showCheatsheet.value = false;
     showSearch.value = false;
+    showOutline.value = false;
   } else if (view === "cheatsheet") {
     showCheatsheet.value = !showCheatsheet.value;
     showExplorer.value = false;
     showSettings.value = false;
     showSearch.value = false;
+    showOutline.value = false;
   } else if (view === "search") {
     showSearch.value = !showSearch.value;
     showExplorer.value = false;
     showSettings.value = false;
     showCheatsheet.value = false;
+    showOutline.value = false;
+  } else if (view === "outline") {
+    showOutline.value = !showOutline.value;
+    showExplorer.value = false;
+    showSettings.value = false;
+    showCheatsheet.value = false;
+    showSearch.value = false;
   } else if (view === "help") {
     showHelpSystem.value = !showHelpSystem.value;
     showCheatsheet.value = false;
     showSettings.value = false;
     showSearch.value = false;
+    showOutline.value = false;
   }
 }
 
@@ -1308,6 +1338,8 @@ onMounted(() => {
         console.error("Failed to get pending open files:", err);
       });
 
+    syncRecentFilesMenu();
+
     invoke<{ content: string; path: string }>("load_custom_stylesheet")
       .then((res) => {
         if (res?.content) {
@@ -1356,6 +1388,12 @@ onMounted(() => {
           break;
         case "export_html":
           handleExportHtml();
+          break;
+        case "export_again":
+          handleExportAgain();
+          break;
+        case "clear_recent_files":
+          clearRecentFiles();
           break;
         case "copy_html":
           handleCopyHtml();
@@ -2157,6 +2195,41 @@ function showExplorerView() {
   showSettings.value = false;
   showCheatsheet.value = false;
   showSearch.value = false;
+  showOutline.value = false;
+}
+
+function syncRecentFilesMenu() {
+  if (!isTauri) return;
+  invoke("update_recent_files", { paths: recentFiles.value }).catch((err) => {
+    console.error("Failed to update recent files menu:", err);
+  });
+}
+
+function recordRecentFile(path: string) {
+  if (
+    !path ||
+    path.startsWith("untitled://") ||
+    path.startsWith("browser://")
+  ) {
+    return;
+  }
+  const next = [path, ...recentFiles.value.filter((p) => p !== path)].slice(
+    0,
+    10,
+  );
+  recentFiles.value = next;
+  try {
+    localStorage.setItem("zentauri-recent-files", JSON.stringify(next));
+  } catch {}
+  syncRecentFilesMenu();
+}
+
+function clearRecentFiles() {
+  recentFiles.value = [];
+  try {
+    localStorage.removeItem("zentauri-recent-files");
+  } catch {}
+  syncRecentFilesMenu();
 }
 
 async function handleOpenFile() {
@@ -2257,6 +2330,7 @@ async function loadFile(path: string) {
 
   // Auto-route PDF files directly into Mode 2 (Scan) or Mode 3 (Dual QA)
   if (ext === "pdf") {
+    recordRecentFile(path);
     if (workMode.value === "synoptic") {
       synopticViewRef.value?.loadScanPdf(path);
       return;
@@ -2275,6 +2349,7 @@ async function loadFile(path: string) {
     (filename.toLowerCase() === "book.json" ||
       filename.toLowerCase().endsWith("_master.json"))
   ) {
+    recordRecentFile(path);
     setWorkMode("synoptic");
     nextTick(() => {
       synopticViewRef.value?.loadMasterJsonFile(path);
@@ -2286,6 +2361,7 @@ async function loadFile(path: string) {
     (t) => t.path === path || t.id === path,
   );
   if (existingIndex >= 0) {
+    recordRecentFile(path);
     if (workMode.value !== "markdown") {
       setWorkMode("markdown");
     }
@@ -2364,6 +2440,7 @@ Möchten Sie das Dokument jetzt als Markdown importieren?`;
       setWorkMode("markdown");
     }
     openTab(title, path, text);
+    recordRecentFile(path);
     showExplorerView();
     focusEditor();
   } catch (err) {
@@ -2515,6 +2592,64 @@ function handlePrint() {
   window.print();
 }
 
+async function exportPdfToPath(
+  tab: (typeof tabs.value)[number],
+  destPath: string,
+) {
+  isSaving.value = true;
+  try {
+    const baseDir =
+      tab.path && !tab.path.startsWith("untitled://")
+        ? tab.path.substring(
+            0,
+            Math.max(tab.path.lastIndexOf("/"), tab.path.lastIndexOf("\\")),
+          )
+        : undefined;
+    const typstMarkup = convertMarkdownToTypst(tab.content, {
+      paper: pdfPaper.value,
+      baseDir,
+    });
+    await invoke("export_pdf", { typstMarkup, destinationPath: destPath });
+    const tabKey = tab.path || tab.id;
+    lastExportByTab.value[tabKey] = { format: "pdf", path: destPath };
+    if (pdfExportTimer) clearTimeout(pdfExportTimer);
+    isPdfExported.value = true;
+    pdfExportTimer = setTimeout(() => {
+      isPdfExported.value = false;
+      pdfExportTimer = null;
+    }, 2500);
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+async function exportHtmlToPath(
+  tab: (typeof tabs.value)[number],
+  destPath: string,
+) {
+  isSaving.value = true;
+  try {
+    const isDark =
+      typeof document !== "undefined" &&
+      document.documentElement.classList.contains("dark");
+    const htmlContent = generateStandaloneHtml(tab.content, {
+      title: tab.title.replace(/\.md$/i, ""),
+      theme: isDark ? "dark" : "light",
+    });
+    await writeTextFile(destPath, htmlContent);
+    const tabKey = tab.path || tab.id;
+    lastExportByTab.value[tabKey] = { format: "html", path: destPath };
+    if (htmlExportTimer) clearTimeout(htmlExportTimer);
+    isHtmlExported.value = true;
+    htmlExportTimer = setTimeout(() => {
+      isHtmlExported.value = false;
+      htmlExportTimer = null;
+    }, 2500);
+  } finally {
+    isSaving.value = false;
+  }
+}
+
 async function handleExportPdf() {
   const tab = tabs.value[activeTabIndex.value];
   if (!tab || tab.isWeb) return;
@@ -2526,31 +2661,11 @@ async function handleExportPdf() {
     });
 
     if (destPath) {
-      isSaving.value = true;
-      const baseDir =
-        tab.path && !tab.path.startsWith("untitled://")
-          ? tab.path.substring(
-              0,
-              Math.max(tab.path.lastIndexOf("/"), tab.path.lastIndexOf("\\")),
-            )
-          : undefined;
-      const typstMarkup = convertMarkdownToTypst(tab.content, {
-        paper: pdfPaper.value,
-        baseDir,
-      });
-      await invoke("export_pdf", { typstMarkup, destinationPath: destPath });
-      if (pdfExportTimer) clearTimeout(pdfExportTimer);
-      isPdfExported.value = true;
-      pdfExportTimer = setTimeout(() => {
-        isPdfExported.value = false;
-        pdfExportTimer = null;
-      }, 2500);
+      await exportPdfToPath(tab, destPath);
     }
   } catch (err) {
     console.error("Export PDF failed:", err);
     alert(`Failed to export PDF: ${err}`);
-  } finally {
-    isSaving.value = false;
   }
 }
 
@@ -2565,27 +2680,33 @@ async function handleExportHtml() {
     });
 
     if (destPath) {
-      isSaving.value = true;
-      const isDark =
-        typeof document !== "undefined" &&
-        document.documentElement.classList.contains("dark");
-      const htmlContent = generateStandaloneHtml(tab.content, {
-        title: tab.title.replace(/\.md$/i, ""),
-        theme: isDark ? "dark" : "light",
-      });
-      await writeTextFile(destPath, htmlContent);
-      if (htmlExportTimer) clearTimeout(htmlExportTimer);
-      isHtmlExported.value = true;
-      htmlExportTimer = setTimeout(() => {
-        isHtmlExported.value = false;
-        htmlExportTimer = null;
-      }, 2500);
+      await exportHtmlToPath(tab, destPath);
     }
   } catch (err) {
     console.error("Export HTML failed:", err);
     alert(`Failed to export HTML: ${err}`);
-  } finally {
-    isSaving.value = false;
+  }
+}
+
+async function handleExportAgain() {
+  const tab = tabs.value[activeTabIndex.value];
+  if (!tab || tab.isWeb) return;
+
+  const tabExport = lastExportByTab.value[tab.path || tab.id];
+  if (!tabExport) {
+    await handleExportPdf();
+    return;
+  }
+
+  try {
+    if (tabExport.format === "pdf") {
+      await exportPdfToPath(tab, tabExport.path);
+    } else {
+      await exportHtmlToPath(tab, tabExport.path);
+    }
+  } catch (err) {
+    console.error("Export Again failed:", err);
+    alert(`Failed to re-export: ${err}`);
   }
 }
 
@@ -2836,6 +2957,7 @@ async function handleCopyHtml() {
       <!-- Activity Bar -->
       <ActivityBar 
         :activeView="activeActivityView"
+        :workMode="workMode"
         @toggle-view="handleActivityToggle"
         @action="handleActivityAction"
       />
@@ -2893,9 +3015,22 @@ async function handleCopyHtml() {
         />
       </div>
 
+      <!-- Outline Sidebar -->
+      <div 
+        v-show="showOutline && workMode === 'markdown'" 
+        class="flex-none border-r border-app-border print:hidden h-full max-w-[480px] min-w-[160px]"
+        :style="{ width: sidebarWidth + 'px' }"
+      >
+        <OutlinePanel 
+          :fileContent="tabs[activeTabIndex]?.content || ''" 
+          @jump-to-line="handleJumpToLine" 
+          class="h-full" 
+        />
+      </div>
+
       <!-- Resizable Boundary Handle -->
       <div
-        v-if="showExplorer || showCheatsheet || showSearch"
+        v-if="showExplorer || showCheatsheet || showSearch || (showOutline && workMode === 'markdown')"
         @mousedown="startSidebarResize"
         @dblclick="sidebarWidth = 256"
         class="w-1.5 -ml-1.5 flex-none bg-transparent hover:bg-amber-500/50 active:bg-amber-600 cursor-col-resize select-none transition-colors h-full z-30"

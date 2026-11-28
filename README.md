@@ -35,12 +35,14 @@ If you wish to explore the full architecture, developer notes, and syntax extens
 - **Header Toolbar:** One-click shortcuts to **Collapse All** directory folders and **Refresh** the current workspace path.
 - **Workspace Sync:** Clicking on open editor tabs automatically highlights and expands folders to reveal that file in the explorer tree.
 
-### 🔍 Search in File Panel
+### 🔍 Search in File & Document Outline Panels
 
 - **Document-Level Search:** Accessible via the magnifying glass in the Activity Bar.
 - **Live Previews:** Displays matching lines with line numbers and highlights the search term visually.
 - **Case-Sensitivity Filter:** Toggle precise case matching.
-- **Quick-Jump Integration:** Clicking a search result instantly scrolls CodeMirror 6 and anchors the cursor to that line.
+- **Document Outline (TOC):** Dedicated heading tree (`H1`–`H6`) in Mode 1 skipping frontmatter and fenced code blocks.
+- **Quick-Jump Integration:** Clicking a search result or outline heading instantly scrolls CodeMirror 6 and anchors the cursor to that line.
+- **Desktop Ergonomics:** Native `File > Open Recent` submenu, per-tab `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`), `Window > Always on Top`, and persistent window geometry across launches.
 
 ### ✍️ Custom Scholarly Markdown Rendering
 

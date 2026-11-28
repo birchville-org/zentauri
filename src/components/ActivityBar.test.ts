@@ -38,13 +38,17 @@ describe("ActivityBar Component - Workspace Tools & Actions", () => {
     await searchBtn.trigger("click");
     expect(wrapper.emitted("toggle-view")?.[1]).toEqual(["search"]);
 
+    const outlineBtn = wrapper.find("button[aria-label='Document Outline']");
+    await outlineBtn.trigger("click");
+    expect(wrapper.emitted("toggle-view")?.[2]).toEqual(["outline"]);
+
     const cheatsheetBtn = wrapper.find("button[title*='Markdown Cheatsheet']");
     await cheatsheetBtn.trigger("click");
-    expect(wrapper.emitted("toggle-view")?.[2]).toEqual(["cheatsheet"]);
+    expect(wrapper.emitted("toggle-view")?.[3]).toEqual(["cheatsheet"]);
 
     const helpBtn = wrapper.find("button[title*='Help']");
     await helpBtn.trigger("click");
-    expect(wrapper.emitted("toggle-view")?.[3]).toEqual(["help"]);
+    expect(wrapper.emitted("toggle-view")?.[4]).toEqual(["help"]);
   });
 
   it("highlights active tool view with indicator bar", () => {
@@ -82,5 +86,28 @@ describe("ActivityBar Component - Workspace Tools & Actions", () => {
     const printBtn = wrapper.find("button[aria-label='Print Document']");
     await printBtn.trigger("click");
     expect(wrapper.emitted("action")?.[2]).toEqual(["print"]);
+  });
+
+  it("hides the four export/print buttons above Settings in pdf-qa comparison mode", () => {
+    const wrapper = mount(ActivityBar, {
+      props: {
+        activeView: "explorer",
+        workMode: "pdf-qa",
+      },
+    });
+
+    expect(wrapper.find("button[aria-label='Export PDF']").exists()).toBe(
+      false,
+    );
+    expect(
+      wrapper.find("button[aria-label='Export Standalone HTML']").exists(),
+    ).toBe(false);
+    expect(
+      wrapper.find("button[aria-label='Copy HTML to Clipboard']").exists(),
+    ).toBe(false);
+    expect(wrapper.find("button[aria-label='Print Document']").exists()).toBe(
+      false,
+    );
+    expect(wrapper.find("button[title*='Settings']").exists()).toBe(true);
   });
 });

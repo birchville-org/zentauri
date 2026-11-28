@@ -540,4 +540,135 @@ describe("App Component Integration", () => {
     // Still 1 call, not 2
     expect(mockRepeat).toHaveBeenCalledTimes(1);
   });
+
+  it("scopes Export Again per tab so Tab B does not overwrite Tab A's export", async () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      (invoke as any).mockImplementation(async (cmd: string) => {
+        if (cmd === "is_directory_path") return false;
+        return [];
+      });
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const { writeTextFile, readTextFile } = await import(
+        "@tauri-apps/plugin-fs"
+      );
+
+      (readTextFile as any)
+        .mockResolvedValueOnce("# Tab A")
+        .mockResolvedValueOnce("# Tab B");
+      (save as any).mockResolvedValue("/out/a.html");
+
+      mountApp({
+        global: {
+          stubs: {
+            Editor: true,
+            Preview: true,
+            Cheatsheet: true,
+            HelpSystem: true,
+            Settings: true,
+            SearchPanel: true,
+            OutlinePanel: true,
+            UpdateNotification: true,
+            StatusBar: true,
+            PdfDualViewer: true,
+            SynopticView: true,
+          },
+        },
+      });
+
+      const batchHandler = listeners["open-files-batch"];
+      const menuHandler = listeners["menu-event"];
+      expect(batchHandler).toBeDefined();
+      expect(menuHandler).toBeDefined();
+
+      // Open Tab A and export HTML -> /out/a.html
+      batchHandler({ payload: ["/docs/a.md"] });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+
+      menuHandler({ payload: "export_html" });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(writeTextFile).toHaveBeenCalledWith(
+        "/out/a.html",
+        expect.any(String),
+      );
+
+      // Open Tab B (becomes active), clear mocks, trigger export_again
+      batchHandler({ payload: ["/docs/b.md"] });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+
+      (save as any).mockClear();
+      (writeTextFile as any).mockClear();
+      (save as any).mockResolvedValueOnce(null); // Cancel fallback dialog
+
+      menuHandler({ payload: "export_again" });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+
+      // Tab B has no prior export -> must prompt instead of overwriting /out/a.html
+      expect(save).toHaveBeenCalledTimes(1);
+      expect(writeTextFile).not.toHaveBeenCalled();
+    } finally {
+      (window as any).__TAURI_INTERNALS__ = undefined;
+    }
+  });
+
+  it("records recent files only after successful load and not on read failure", async () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      (invoke as any).mockImplementation(async (cmd: string) => {
+        if (cmd === "is_directory_path") return false;
+        return [];
+      });
+      const { readTextFile } = await import("@tauri-apps/plugin-fs");
+
+      (readTextFile as any)
+        .mockRejectedValueOnce(new Error("ENOENT"))
+        .mockResolvedValueOnce("# Valid Note");
+
+      mountApp({
+        global: {
+          stubs: {
+            Editor: true,
+            Preview: true,
+            Cheatsheet: true,
+            HelpSystem: true,
+            Settings: true,
+            SearchPanel: true,
+            OutlinePanel: true,
+            UpdateNotification: true,
+            StatusBar: true,
+            PdfDualViewer: true,
+            SynopticView: true,
+          },
+        },
+      });
+
+      const batchHandler = listeners["open-files-batch"];
+      expect(batchHandler).toBeDefined();
+
+      // 1. Failing load must NOT be recorded
+      batchHandler({ payload: ["/docs/missing.md"] });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(localStorage.getItem("zentauri-recent-files")).toBeNull();
+
+      // 2. Successful load MUST be recorded and synced to Rust
+      batchHandler({ payload: ["/docs/valid.md"] });
+      await nextTick();
+      await new Promise((r) => setTimeout(r, 15));
+      expect(
+        JSON.parse(localStorage.getItem("zentauri-recent-files") || "[]"),
+      ).toEqual(["/docs/valid.md"]);
+      expect(invoke).toHaveBeenCalledWith("update_recent_files", {
+        paths: ["/docs/valid.md"],
+      });
+    } finally {
+      (window as any).__TAURI_INTERNALS__ = undefined;
+    }
+  });
 });

@@ -228,6 +228,27 @@ Pele ist ein hochgradig optimierter, abhängigkeitsfreier Mermaid-Renderer (komp
   - Bereinigung von Debounce-Logik in `Preview.vue`.
   - Aktualisierung der Vitest-Suites (`Preview.test.ts`, `markdown.test.ts`).
 
+---
+
+## 9. PDF -> Markdown Ingest (Konvertierung in den Editor)
+
+- **Status:** Backlog / Konzipiert (Ziel: v2.1.0)
+- **Komponenten:** `src-tauri/src/lib.rs` (Pure-Rust Text-PDF-Extraktion via `hayro-syntax` oder `docling` PDF-Feature), `src/App.vue`, `src/components/PdfDualViewer.vue`, `src/components/FileTree.vue`
+
+### Hintergrund & Motivation
+Bisher öffnen `.pdf`-Dateien in Zentauri gezielt im Dual-PDF-QA-Viewer (Modus 3) oder als Scan-Referenz in Modus 2. Für Text-PDFs (mit eingebetteter Text-Layer) soll zusätzlich eine gezielte Ingest-Funktion bereitstehen, um Inhalte zur weiteren philologischen Bearbeitung nach Markdown zu überführen.
+
+### Geplante Umsetzung (analog zum DOCX/ODT-Ingest):
+1. **Kein „Save As“, sondern sicherer Ingest-Puffer:**
+   - Die Konvertierung öffnet das extrahierte Markdown als neuen, ungespeicherten Tab (`isDirty = true`, `<name>.md`) in **Modus 1 (Authoring)**, damit die Original-PDF unberührt bleibt und Extraktionsartefakte (Spalten, Silbentrennung, IAST-/Devanāgarī-Ligaturen) vor dem Speichern geprüft werden können.
+2. **Einstiegspunkte:**
+   - **File-Menü:** `Import PDF as Markdown...`
+   - **Vergleichsmodus (`PdfDualViewer.vue`):** Direkte Aktion am geladenen PDF neben `Reload` / `Change...` (*„Als Markdown in Editor übernehmen“*).
+   - **FileTree-Kontextmenü:** Rechtsklick auf eine `.pdf`-Datei -> *„In Markdown konvertieren“*.
+3. **Backend-Evaluation:**
+   - Prüfung, ob Text-PDF-Extraktion schlank über das bereits vorhandene `hayro-syntax`-Crate oder über `docling` (PDF-Feature ohne schwere native Dependencies auf macOS/Windows/Linux) umgesetzt wird; reine Scan-PDFs ohne Text-Layer bleiben außerhalb des Scopes (OCR nicht integriert).
+
+
 
 
 

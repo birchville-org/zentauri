@@ -4,6 +4,16 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.0
+- **Dokument-Outline / TOC-Sidebar (`OutlinePanel.vue`, `outline.ts`):** Neues Sidebar-Panel in Modus 1 für `H1`–`H6`-Überschriften (überspringt Frontmatter und Fenced-Codeblocks) mit Direktsprung in die Editor-Zeile.
+- **Natives Untermenü `File > Open Recent`:** Verwaltet bis zu 10 erfolgreich geöffnete Dateien inkl. `Path::is_file()`-Prüfung im Backend sowie *Clear Recent*.
+- **Tab-bezogenes `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`):** Wiederholt den letzten Typst-PDF- oder HTML-Export des aktiven Tabs direkt ohne erneuten Speicherdialog.
+- **Fenster fixieren (`Window > Always on Top`):** Natives `CheckMenuItem` im `Window`-Menü, um das Hauptfenster im Vordergrund zu halten.
+- **Aufgeräumte ActivityBar im Vergleichsmodus:** Blendet die vier Export-/Druck-Buttons oberhalb des Zahnrads in Modus 3 (`pdf-qa`) aus.
+- **Backlog & Doku:** `PDF -> Markdown Ingest` in `BACKLOG.md` / Roadmaps aufgenommen und User-Guides aktualisiert.
+
+---
+
 ### ZenTauri v2.0.2
 - **Finder- / OS-Dateiöffnung im Authoring-Modus:** Das Öffnen von `.md`- / `.markdown`-Dateien über den Finder sowie der Office-Ingest (`.docx`, `.odt`, `.rtf`, `.epub`) wechseln nun automatisch in den Authoring-Modus (Modus 1), auch wenn zuvor Modus 2 oder Modus 3 aktiv war; Drag & Drop innerhalb von Modus 3 bleibt unverändert erhalten.
 - **Persistente Fenstergeometrie:** Integration von `tauri-plugin-window-state` (ohne `StateFlags::VISIBLE` für macOS Hide-on-Close, mit explizitem Disk-Flush beim Schließen/Beenden) zur Wiederherstellung der letzten gültigen Fensterposition und -größe beim Start.

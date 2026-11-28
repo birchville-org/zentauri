@@ -27,6 +27,7 @@ Dieses Dokument erfasst geplante Ausbau-Features, Architekturkonzepte und vorlä
 | **Synchrone Diagramme (Pele)** | ✅ **Aktiv (v1.10.0+)** | v1.10.0 | Verzögerungsfreier, synchroner Mermaid-kompatibler Renderer via `pele.run` (~2,5 MB Ersparnis) |
 | **DOCX-Export & CriticMarkup** | 📋 **Backlog / Konzipiert** | v2.1.0 | Akademisches `.docx`-Verlags-Exporttemplate und CodeMirror CriticMarkup Track-Changes |
 | **TEI-P5-Export (Modus 2)** | 📋 **Backlog / Konzipiert** | v2.1.0 | Automatisierte Rust-Kompilierung von `book.json` Master-JSON nach TEI-P5 XML und Typst-PDF |
+| **PDF -> Markdown Ingest** | 📋 **Backlog / Konzipiert** | v2.1.0 | Gezielte Konvertierung von Text-PDFs in einen neuen `.md`-Editor-Tab (File-Menü, Dual-Viewer & Kontextmenü) |
 | **QA Reference Dual-Pane** | 📋 **Backlog / Pausiert (v1.3.0)** | v2.2.0 | Textbasierter 2-Spalten-Vergleich (in v1.3.0 zugunsten von Modus 3: Dual PDF QA zurückgestellt) |
 
 ---

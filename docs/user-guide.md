@@ -86,7 +86,8 @@ This manual is organized into six comprehensive parts. Active features are immed
 ## 🛠️ Practical Guide to Active Features
 
 ### 1. User Interface & File Tree (Part I)
-- **Activity Bar:** Quickly switch between File Explorer, Workspace Search, Cheatsheet, and Work-Modes.
+- **Activity Bar:** Quickly switch between File Explorer, Workspace Search, Document Outline (Mode 1 heading tree), Cheatsheet, and Settings. In Mode 3 (`pdf-qa`), the four document export/print buttons above Settings are automatically hidden.
+- **File Menu Enhancements (`Open Recent`, `Export Again`, `Always on Top`):** Access up to 10 recently opened files via `File > Open Recent`, repeat the active tab's last Typst PDF or HTML export without a save dialog via `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`), and pin the window above other applications via `Window > Always on Top`.
 - **Split-Pane & Resizable Divider:** Synchronized live preview pairing CodeMirror 6 with the rendered HTML output. Drag the vertical divider to adjust pane widths (double-click resets to 50/50).
 - **Editor Line Wrapping (Soft-Wrap):** Editor text dynamically wraps to adapt to the pane width by default. Can be toggled on or off in Settings (⚙️).
 - **Inline Renaming:** Rename notes and folders inline in the tree without popups (`Enter` commits, `Escape` cancels).

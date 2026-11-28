@@ -1,7 +1,15 @@
 <script setup lang="ts">
-defineProps<{
-  activeView: string | null;
-}>();
+import type { WorkMode } from "../types/workMode";
+
+withDefaults(
+  defineProps<{
+    activeView: string | null;
+    workMode?: WorkMode;
+  }>(),
+  {
+    workMode: "markdown",
+  },
+);
 
 defineEmits<{
   (e: "toggle-view", view: string): void;
@@ -43,6 +51,26 @@ defineEmits<{
           </svg>
         </button>
 
+        <!-- Document Outline -->
+        <button 
+          v-if="workMode === 'markdown'"
+          @click="$emit('toggle-view', 'outline')"
+          class="relative p-2 rounded-lg transition-colors group flex items-center justify-center w-10 h-10 cursor-pointer"
+          :class="activeView === 'outline' ? 'text-app-text' : 'text-app-text-secondary hover:text-app-text'"
+          title="Document Outline"
+          aria-label="Document Outline"
+        >
+          <div v-if="activeView === 'outline'" class="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-6 bg-amber-600 dark:bg-amber-500 rounded-r-full"></div>
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+        </button>
+
         <!-- Cheatsheet -->
         <button 
           @click="$emit('toggle-view', 'cheatsheet')"
@@ -77,7 +105,8 @@ defineEmits<{
 
     <!-- Bottom Items -->
     <div class="flex flex-col gap-2.5 w-full items-center">
-      <!-- Export PDF via Typst -->
+      <template v-if="workMode !== 'pdf-qa'">
+        <!-- Export PDF via Typst -->
       <button 
         @click="$emit('action', 'export-pdf')"
         class="p-2 rounded-lg text-app-text-secondary hover:text-app-text transition-colors flex items-center justify-center w-10 h-10 cursor-pointer"
@@ -132,6 +161,7 @@ defineEmits<{
           <rect x="6" y="14" width="12" height="8"></rect>
         </svg>
       </button>
+      </template>
 
       <!-- Settings -->
       <button 
