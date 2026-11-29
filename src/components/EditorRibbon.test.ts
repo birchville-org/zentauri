@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import EditorRibbon from "./EditorRibbon.vue";
 
 describe("EditorRibbon", () => {
@@ -110,22 +111,68 @@ describe("EditorRibbon", () => {
     expect(wrapper.emitted("toggle-transliteration")?.[1][0]).toBe("hk");
   });
 
-  it("emits insert-snippet on select change", async () => {
+  it("opens the compact Syntax Catalog popover, filters items, and supports click and Enter/Escape", async () => {
     const wrapper = mount(EditorRibbon);
-    const select = wrapper.find("select");
+    const trigger = wrapper.find("button[aria-label='Syntax Catalog']");
+    expect(trigger.exists()).toBe(true);
+    expect(trigger.attributes("aria-expanded")).toBe("false");
+    expect(
+      wrapper.find("input[aria-label='Filter syntax catalog']").exists(),
+    ).toBe(false);
 
-    const option = select
-      .findAll("option")
-      .find((o) => (o.element as HTMLOptionElement).value !== "");
-    expect(option).toBeDefined();
-
-    const expectedValue = (option!.element as HTMLOptionElement).value;
-    await select.setValue(expectedValue);
-
-    expect(wrapper.emitted("insert-snippet")).toBeTruthy();
-    expect(wrapper.emitted("insert-snippet")?.[0][0]).toEqual(
-      JSON.parse(expectedValue),
+    // 1. Open popover and filter for "grammar"
+    await trigger.trigger("click");
+    expect(trigger.attributes("aria-expanded")).toBe("true");
+    const filterInput = wrapper.find(
+      "input[aria-label='Filter syntax catalog']",
     );
+    expect(filterInput.exists()).toBe(true);
+
+    await filterInput.setValue("grammar");
+    const options = wrapper.findAll("button[role='option']");
+    expect(options.length).toBeGreaterThan(0);
+    expect(options[0].text().toLowerCase()).toContain("grammar");
+
+    // 2. Click filtered option -> emits insert-snippet and closes popover
+    await options[0].trigger("click");
+    expect(wrapper.emitted("insert-snippet")).toBeTruthy();
+    expect(
+      wrapper.find("input[aria-label='Filter syntax catalog']").exists(),
+    ).toBe(false);
+
+    // 3. Re-open, filter, press Enter -> inserts first item and closes
+    await trigger.trigger("click");
+    const filterInput2 = wrapper.find(
+      "input[aria-label='Filter syntax catalog']",
+    );
+    await filterInput2.setValue("mermaid");
+    await filterInput2.trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("insert-snippet")?.length).toBe(2);
+    expect(
+      wrapper.find("input[aria-label='Filter syntax catalog']").exists(),
+    ).toBe(false);
+
+    // 4. ArrowDown / ArrowUp scrolls active option into view and Esc closes
+    await trigger.trigger("click");
+    const filterInput3 = wrapper.find(
+      "input[aria-label='Filter syntax catalog']",
+    );
+    const optionsList = wrapper.findAll("button[role='option']");
+    const scrollMock = vi.fn();
+    for (const opt of optionsList) {
+      opt.element.scrollIntoView = scrollMock;
+    }
+
+    await filterInput3.trigger("keydown", { key: "ArrowDown" });
+    await nextTick();
+    expect(scrollMock).toHaveBeenCalledWith({ block: "nearest" });
+    expect(optionsList[1].attributes("aria-selected")).toBe("true");
+
+    await filterInput3.trigger("keydown", { key: "Escape" });
+    expect(wrapper.emitted("insert-snippet")?.length).toBe(2);
+    expect(
+      wrapper.find("input[aria-label='Filter syntax catalog']").exists(),
+    ).toBe(false);
   });
 
   it("emits box snippet with [] by default", async () => {

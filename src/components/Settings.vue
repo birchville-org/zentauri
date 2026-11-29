@@ -69,6 +69,21 @@ onUnmounted(() => {
 });
 
 watch(
+  () => props.isOpen,
+  (open) => {
+    if (!open) return;
+    const settingsStr = localStorage.getItem("zentauri-settings");
+    if (!settingsStr) return;
+    try {
+      const s = JSON.parse(settingsStr);
+      if (s.autoSave !== undefined && s.autoSave !== autoSave.value) {
+        autoSave.value = s.autoSave;
+      }
+    } catch {}
+  },
+);
+
+watch(
   [
     currentTheme,
     fontSize,

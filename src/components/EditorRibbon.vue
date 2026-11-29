@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
 import { CHEAT_SHEET, type SyntaxItem } from "../lib/syntax-cheatsheet";
 
 const props = withDefaults(
@@ -43,18 +50,129 @@ function insert(before: string, after = "", label = "", desc = "") {
   emit("insert-snippet", { label: label || before, before, after, desc });
 }
 
-function handleSelectSnippet(event: Event) {
-  const target = event.target as HTMLSelectElement;
-  if (target.value) {
-    try {
-      const item: SyntaxItem = JSON.parse(target.value);
-      emit("insert-snippet", item);
-    } catch (e) {
-      console.error("Failed to parse selected snippet:", e);
+const isCatalogOpen = ref(false);
+const catalogQuery = ref("");
+const activeResultIndex = ref(0);
+const catalogTriggerRef = ref<HTMLElement | null>(null);
+const catalogInputRef = ref<HTMLInputElement | null>(null);
+const catalogListboxRef = ref<HTMLElement | null>(null);
+
+const filteredCategories = computed(() => {
+  const q = catalogQuery.value.trim().toLowerCase();
+  let offset = 0;
+  const groups: Array<{
+    id: string;
+    title: string;
+    items: SyntaxItem[];
+    startIndex: number;
+  }> = [];
+
+  for (const cat of CHEAT_SHEET) {
+    const matchesCatTitle = q ? cat.title.toLowerCase().includes(q) : true;
+    const items =
+      !q || matchesCatTitle
+        ? cat.items
+        : cat.items.filter(
+            (item) =>
+              item.label.toLowerCase().includes(q) ||
+              item.desc.toLowerCase().includes(q),
+          );
+    if (items.length > 0) {
+      groups.push({
+        id: cat.id,
+        title: cat.title,
+        items,
+        startIndex: offset,
+      });
+      offset += items.length;
     }
   }
-  target.value = "";
+  return groups;
+});
+
+const flatFilteredItems = computed(() =>
+  filteredCategories.value.flatMap((cat) => cat.items),
+);
+
+watch(catalogQuery, () => {
+  activeResultIndex.value = 0;
+});
+
+function closeCatalog() {
+  isCatalogOpen.value = false;
+  catalogQuery.value = "";
+  activeResultIndex.value = 0;
 }
+
+function toggleCatalog() {
+  if (isCatalogOpen.value) {
+    closeCatalog();
+    return;
+  }
+  isCatalogOpen.value = true;
+  activeResultIndex.value = 0;
+  nextTick(() => {
+    catalogInputRef.value?.focus();
+  });
+}
+
+function selectCatalogItem(item: SyntaxItem) {
+  emit("insert-snippet", item);
+  closeCatalog();
+}
+
+function scrollActiveOptionIntoView() {
+  nextTick(() => {
+    const activeEl = catalogListboxRef.value?.querySelector(
+      '[aria-selected="true"]',
+    );
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({ block: "nearest" });
+    }
+  });
+}
+
+function handleCatalogKeydown(e: KeyboardEvent) {
+  const total = flatFilteredItems.value.length;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    closeCatalog();
+  } else if (e.key === "ArrowDown" && total > 0) {
+    e.preventDefault();
+    activeResultIndex.value = (activeResultIndex.value + 1) % total;
+    scrollActiveOptionIntoView();
+  } else if (e.key === "ArrowUp" && total > 0) {
+    e.preventDefault();
+    activeResultIndex.value = (activeResultIndex.value - 1 + total) % total;
+    scrollActiveOptionIntoView();
+  } else if (e.key === "Enter" && total > 0) {
+    e.preventDefault();
+    const chosen =
+      flatFilteredItems.value[activeResultIndex.value] ??
+      flatFilteredItems.value[0];
+    if (chosen) {
+      selectCatalogItem(chosen);
+    }
+  }
+}
+
+function handleOutsideClick(e: MouseEvent) {
+  if (
+    isCatalogOpen.value &&
+    catalogTriggerRef.value &&
+    !catalogTriggerRef.value.contains(e.target as Node)
+  ) {
+    closeCatalog();
+  }
+}
+
+onMounted(() => {
+  document.addEventListener("mousedown", handleOutsideClick);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("mousedown", handleOutsideClick);
+});
 
 // Common formatting actions
 const typographyActions = [
@@ -135,7 +253,7 @@ const boxSnippets = [
 
 <template>
   <div
-    class="flex-none flex items-center justify-between gap-1.5 px-2 py-1 bg-app-bg-secondary border-b border-app-border text-xs select-none overflow-x-auto"
+    class="relative flex-none flex items-center justify-between gap-1.5 px-2 py-1 bg-app-bg-secondary border-b border-app-border text-xs select-none overflow-visible"
     role="toolbar"
     aria-label="Editor Formatting Ribbon"
   >
@@ -315,32 +433,87 @@ const boxSnippets = [
           {{ box.label }}
         </button>
       </div>
+    </div>
+
+    <!-- Right Ribbon: Syntax Catalog Popover, Sanskrit Tools & Transliteration Toggles -->
+    <div class="flex items-center gap-1 shrink-0 ml-auto pl-1 border-l border-app-border/60">
+      <!-- Fixed Compact Syntax Catalog Popover -->
+      <div ref="catalogTriggerRef" class="relative shrink-0">
+        <button
+          type="button"
+          aria-label="Syntax Catalog"
+          aria-haspopup="listbox"
+          :aria-expanded="isCatalogOpen"
+          title="Syntax Reference Catalog"
+          @mousedown.prevent
+          @click="toggleCatalog"
+          class="flex items-center gap-1 h-6 px-2 rounded bg-app-bg hover:bg-app-bg-hover border border-app-border/80 text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer shadow-2xs active:scale-95 text-app-text"
+          :class="isCatalogOpen ? 'border-amber-500 text-amber-700 dark:text-amber-400' : ''"
+        >
+          <span>+ Syntax</span>
+          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="isCatalogOpen ? 'rotate-180' : ''">
+            <polyline points="6 9 12 15 18 9"/>
+          </svg>
+        </button>
+
+        <div
+          v-if="isCatalogOpen"
+          class="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-lg border border-app-border bg-app-bg shadow-xl overflow-hidden flex flex-col"
+        >
+          <div class="p-1.5 border-b border-app-border bg-app-bg-secondary">
+            <input
+              ref="catalogInputRef"
+              v-model="catalogQuery"
+              type="text"
+              placeholder="Filter syntax..."
+              aria-label="Filter syntax catalog"
+              @keydown="handleCatalogKeydown"
+              class="w-full h-7 px-2 rounded border border-app-border bg-app-bg text-xs text-app-text placeholder:text-app-text-muted focus:outline-none focus:border-amber-500"
+            />
+          </div>
+
+          <div ref="catalogListboxRef" class="max-h-72 overflow-y-auto py-1" role="listbox">
+            <div
+              v-if="filteredCategories.length === 0"
+              class="px-3 py-4 text-center text-xs text-app-text-muted"
+            >
+              No matching snippets.
+            </div>
+
+            <div
+              v-for="cat in filteredCategories"
+              :key="cat.id"
+              class="mb-1 last:mb-0"
+            >
+              <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-app-text-muted">
+                {{ cat.title }}
+              </div>
+              <button
+                v-for="(item, idx) in cat.items"
+                :key="`${cat.id}-${item.label}`"
+                type="button"
+                role="option"
+                :aria-selected="cat.startIndex + idx === activeResultIndex"
+                @mousedown.prevent
+                @mouseenter="activeResultIndex = cat.startIndex + idx"
+                @click="selectCatalogItem(item)"
+                class="w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 text-xs transition-colors cursor-pointer"
+                :class="
+                  cat.startIndex + idx === activeResultIndex
+                    ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                    : 'hover:bg-app-bg-hover text-app-text'
+                "
+              >
+                <span class="font-mono text-[11px] font-semibold truncate">{{ item.label }}</span>
+                <span class="text-[11px] text-app-text-muted truncate">{{ item.desc }}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <div class="w-px h-4 bg-app-border shrink-0 mx-0.5"></div>
 
-      <!-- Group 5: Dynamic Dropdown Select (All Syntax Reference Items) -->
-      <div class="flex items-center shrink-0 min-w-[170px] max-w-[240px]">
-        <select
-          @change="handleSelectSnippet"
-          title="Complete Syntax Reference Catalog"
-          class="w-full bg-app-bg text-app-text text-[11px] border border-app-border/80 rounded px-2 py-0.5 focus:outline-none focus:border-amber-500 cursor-pointer font-sans shadow-2xs h-6"
-        >
-          <option value="" disabled selected>-- Syntax Catalog --</option>
-          <optgroup v-for="cat in CHEAT_SHEET" :key="cat.id" :label="cat.title">
-            <option
-              v-for="item in cat.items"
-              :key="item.label"
-              :value="JSON.stringify(item)"
-            >
-              {{ item.label }} ({{ item.desc }})
-            </option>
-          </optgroup>
-        </select>
-      </div>
-    </div>
-
-    <!-- Right Ribbon: Sanskrit Tools & Transliteration Toggles -->
-    <div class="flex items-center gap-1 shrink-0 ml-auto pl-1 border-l border-app-border/60">
       <!-- Sanskrit Chevrons & Inline Directives (Always visible, unclipped) -->
       <div class="flex items-center gap-0.5 bg-app-bg rounded p-0.5 border border-app-border/60 shrink-0">
         <button

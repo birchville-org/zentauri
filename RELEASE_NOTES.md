@@ -1,3 +1,14 @@
+# Release Notes — ZenTauri v2.1.2
+
+ZenTauri v2.1.2 is a usability patch release adding a direct Auto-Save header toggle and replacing the wide scrolling Syntax Catalog dropdown with an always-visible searchable popover.
+
+## Improvements & Fixes (v2.1.2)
+
+* **Header Auto-Save Toggle (`App.vue`, `Settings.vue`):** Added a compact on/off switch (`role="switch"`) directly beside the centered Auto-Save indicator, synchronized with `zentauri-settings` and the Settings dialog; re-enabling Auto-Save immediately saves dirty file-backed tabs.
+* **Fixed Searchable `+ Syntax ▾` Popover (`EditorRibbon.vue`):** Replaced the wide `<select>` inside the horizontally scrolling ribbon group with a fixed, always-visible `+ Syntax ▾` trigger opening a live-filtered popover with `ArrowUp`/`ArrowDown` (`scrollIntoView`), `Enter`, `Escape`, and click-outside support.
+
+---
+
 # Release Notes — ZenTauri v2.1.1
 
 ZenTauri v2.1.1 is a usability patch release streamlining the Split Mode toolbar toggle and adding bundled KaTeX and Mermaid demo chapters to the Help manual.

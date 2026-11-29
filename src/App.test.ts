@@ -671,4 +671,41 @@ describe("App Component Integration", () => {
       (window as any).__TAURI_INTERNALS__ = undefined;
     }
   });
+
+  it("toggles Auto-Save from the header switch and persists it in zentauri-settings", async () => {
+    const wrapper = mountApp({
+      global: {
+        stubs: {
+          Editor: true,
+          Preview: true,
+          Cheatsheet: true,
+          HelpSystem: true,
+          Settings: true,
+          SearchPanel: true,
+          OutlinePanel: true,
+          UpdateNotification: true,
+          StatusBar: true,
+          PdfDualViewer: true,
+          SynopticView: true,
+        },
+      },
+    });
+
+    const toggleBtn = wrapper.find("button[aria-label='Toggle Auto-Save']");
+    expect(toggleBtn.exists()).toBe(true);
+    expect(toggleBtn.attributes("aria-checked")).toBe("true");
+
+    await toggleBtn.trigger("click");
+    expect(toggleBtn.attributes("aria-checked")).toBe("false");
+    expect(wrapper.text()).toContain("Auto-Save Off");
+    expect(
+      JSON.parse(localStorage.getItem("zentauri-settings") || "{}").autoSave,
+    ).toBe(false);
+
+    await toggleBtn.trigger("click");
+    expect(toggleBtn.attributes("aria-checked")).toBe("true");
+    expect(
+      JSON.parse(localStorage.getItem("zentauri-settings") || "{}").autoSave,
+    ).toBe(true);
+  });
 });

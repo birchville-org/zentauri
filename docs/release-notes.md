@@ -4,6 +4,12 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.2
+- **Header Auto-Save Toggle (`App.vue`, `Settings.vue`):** Added a compact on/off switch directly next to the centered Auto-Save status indicator, synchronized with `zentauri-settings` and the Settings modal.
+- **Always-Visible `+ Syntax ▾` Popover (`EditorRibbon.vue`):** Replaced the scrolling `<select>` dropdown with a fixed `+ Syntax ▾` trigger and searchable popover supporting keyboard navigation (`ArrowUp`/`ArrowDown` with `scrollIntoView`, `Enter`, `Escape`).
+
+---
+
 ### ZenTauri v2.1.1
 - **Split Mode Toolbar Toggle (`App.vue`):** Removed the redundant `<>` Source Mode button; the Split Mode button now directly toggles between `split` and `source` views with `aria-pressed` state.
 - **Bundled KaTeX & Mermaid Demo Chapters (`HelpSystem.vue`, `helpContent.ts`):** Integrated `katex-demo.md` and `mermaid-demo.md` (all 10 Pele-verified diagram types) into the Help dialog with **Copy Source** and **Open as Tab** actions.
