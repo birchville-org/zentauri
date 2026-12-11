@@ -6,6 +6,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
+import { hasDevanagari, splitDevanagariRuns } from "../devanagari";
 
 /**
  * CodeMirror 6 Live Preview Extension for ZenTauri (Phase 2)
@@ -85,6 +86,93 @@ interface DecoRange {
   deco: Decoration;
 }
 
+const SECTION_BREAK_RE = /^\s*(?:#{1,6}\s+|:{3,})/;
+const CODE_FENCE_RE = /^[ \t]*(`{3,}|~{3,})/;
+const CHEVRON_SPAN_RE = /《([^《》]+)》|⟪([^⟪⟫]+)⟫/g;
+
+function collectChevronDevanagariRanges(
+  doc: EditorView["state"]["doc"],
+  startLine: number,
+  endLine: number,
+): DecoRange[] {
+  // Expand window slightly to capture chevrons spanning across paragraphs in/around visibleRanges
+  let scanStart = startLine;
+  while (scanStart > 1 && startLine - scanStart < 100) {
+    const prevText = doc.line(scanStart - 1).text;
+    if (CODE_FENCE_RE.test(prevText) || SECTION_BREAK_RE.test(prevText)) break;
+    scanStart--;
+  }
+
+  let scanEnd = endLine;
+  while (scanEnd < doc.lines && scanEnd - endLine < 100) {
+    const nextText = doc.line(scanEnd + 1).text;
+    if (CODE_FENCE_RE.test(nextText) || SECTION_BREAK_RE.test(nextText)) break;
+    scanEnd++;
+  }
+
+  // Recompute initial fence state accurately at scanStart
+  let inFence = false;
+  const fenceLookback = Math.max(1, scanStart - 200);
+  for (let l = fenceLookback; l < scanStart; l++) {
+    if (CODE_FENCE_RE.test(doc.line(l).text)) {
+      inFence = !inFence;
+    }
+  }
+
+  const segments: Array<{ docFrom: number; text: string }> = [];
+  let segStartPos = -1;
+  let segLines: string[] = [];
+
+  const flushSegment = () => {
+    if (segLines.length > 0 && segStartPos !== -1) {
+      segments.push({ docFrom: segStartPos, text: segLines.join("\n") });
+      segLines = [];
+      segStartPos = -1;
+    }
+  };
+
+  for (let l = scanStart; l <= scanEnd; l++) {
+    const line = doc.line(l);
+    if (CODE_FENCE_RE.test(line.text)) {
+      flushSegment();
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    if (SECTION_BREAK_RE.test(line.text)) {
+      flushSegment();
+      continue;
+    }
+    if (segStartPos === -1) segStartPos = line.from;
+    segLines.push(line.text);
+  }
+  flushSegment();
+
+  const ranges: DecoRange[] = [];
+  for (const seg of segments) {
+    CHEVRON_SPAN_RE.lastIndex = 0;
+    for (const match of seg.text.matchAll(CHEVRON_SPAN_RE)) {
+      const matchIndex = match.index;
+      if (matchIndex == null) continue;
+      const isVerse = match[1] !== undefined;
+      const inner = isVerse ? match[1] : match[2];
+      if (!inner || !hasDevanagari(inner)) continue;
+
+      const deco = isVerse ? sanskritVerseDeco : sanskritRuleDeco;
+      let cursor = seg.docFrom + matchIndex + 1;
+      for (const run of splitDevanagariRuns(inner)) {
+        const nextCursor = cursor + run.text.length;
+        if (run.isDevanagari && cursor < nextCursor) {
+          ranges.push({ from: cursor, to: nextCursor, deco });
+        }
+        cursor = nextCursor;
+      }
+    }
+  }
+
+  return ranges;
+}
+
 function buildLivePreviewDecorations(view: EditorView): DecorationSet {
   const doc = view.state.doc;
   const builder = new RangeSetBuilder<Decoration>();
@@ -115,6 +203,12 @@ function buildLivePreviewDecorations(view: EditorView): DecorationSet {
         inCodeBlock = !inCodeBlock;
       }
     }
+
+    const chevronDevaRanges = collectChevronDevanagariRanges(
+      doc,
+      startLine,
+      endLine,
+    );
 
     for (let lineNum = startLine; lineNum <= endLine; lineNum++) {
       const line = doc.line(lineNum);
@@ -371,24 +465,19 @@ function buildLivePreviewDecorations(view: EditorView): DecorationSet {
         });
       }
 
-      // 9. Sanskrit Verse Brackets《text》
-      const verseRegex = /《(.*?)》/g;
-      for (const match of text.matchAll(verseRegex)) {
-        if (match.index == null) continue;
-        const start = line.from + match.index;
-        const end = start + match[0].length;
-
-        inlineDecos.push({ from: start, to: end, deco: sanskritVerseDeco });
-      }
-
-      // 10. Sanskrit Rule Brackets ⟪text⟫
-      const ruleRegex = /⟪(.*?)⟫/g;
-      for (const match of text.matchAll(ruleRegex)) {
-        if (match.index == null) continue;
-        const start = line.from + match.index;
-        const end = start + match[0].length;
-
-        inlineDecos.push({ from: start, to: end, deco: sanskritRuleDeco });
+      // 9 & 10. Multi-line / single-line Devanagari spans inside 《...》 and ⟪...⟫
+      for (const r of chevronDevaRanges) {
+        if (r.to > line.from && r.from < line.to) {
+          const clippedFrom = Math.max(r.from, line.from);
+          const clippedTo = Math.min(r.to, line.to);
+          if (clippedFrom < clippedTo) {
+            inlineDecos.push({
+              from: clippedFrom,
+              to: clippedTo,
+              deco: r.deco,
+            });
+          }
+        }
       }
 
       // 11. Highlighted Text (==text==)

@@ -1,3 +1,15 @@
+# Release Notes — ZenTauri v2.1.4
+
+ZenTauri v2.1.4 is a patch release enabling multi-line and multi-paragraph Devanāgarī chevron rendering (`《...》` / `⟪...⟫`) across preview, HTML export, Typst PDF export, and CodeMirror live preview while restricting chevron styling strictly to Devanāgarī script.
+
+## Improvements & Fixes (v2.1.4)
+
+* **Multi-Line & Multi-Paragraph Chevron Rendering (`markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** Added `multilineSanskritPlugin` (shared by Markdown Preview/HTML Export and Typst PDF Export) and multi-line/section-bounded span tracking in CodeMirror Live Preview so softbreak lines, inline formatting, and multi-paragraph `《...》` / `⟪...⟫` blocks render cleanly instead of leaving literal brackets.
+* **Devanāgarī-Only Activation & Mixed-Script Segmentation (`devanagari.ts`, `markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** Restricted chevron activation and `.sanskrit-dev` / Devanāgarī font styling strictly to Devanāgarī script (`splitDevanagariRuns`); non-Devanāgarī chevrons (such as `《rāmaḥ》`) remain untouched as literal text, and mixed blocks style only Devanāgarī runs while keeping Latin/IAST and Arabic numerals in the body font (preserving leading whitespace on outer Typst dandas).
+* **Section-Scoped Bracket Auto-Repair (`auto-repair.ts`):** Updated `autoRepairMarkdown` to track `《...》` / `⟪...⟫` balance across multi-line and multi-paragraph sections (outside code fences and section boundaries) instead of closing every line individually while preserving CRLF line endings.
+
+---
+
 # Release Notes — ZenTauri v2.1.3
 
 ZenTauri v2.1.3 introduces a 2-column Tolaria-style Settings dialog with Save/Cancel draft semantics, global `⌘,` / `Ctrl+,` Settings shortcut wiring, a labeled left-aligned AutoSave header switch, and updated philological/architecture backlog entries.

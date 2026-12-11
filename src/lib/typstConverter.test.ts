@@ -98,5 +98,44 @@ describe("typstConverter math handling", () => {
       expect(boundaryTypst).toContain(":br\\_var");
       expect(boundaryTypst).toContain("::br");
     });
+
+    it("renders Devanagari-only single-line, multi-line, and multi-paragraph chevrons and ignores non-Devanagari", () => {
+      const multilineTypst = convertMarkdownToTypst(
+        "《यह आभा है।\nवह बोलती है।》",
+      );
+      expect(multilineTypst).not.toContain("《");
+      expect(multilineTypst).not.toContain("》");
+      expect(multilineTypst).toContain(
+        '#text(font: ("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT"), fill: rgb("#b22222"))[',
+      );
+      expect(multilineTypst).toContain("यह आभा है।");
+      expect(multilineTypst).toContain("वह बोलती है।");
+
+      const multiParaTypst = convertMarkdownToTypst(
+        "《यह आभा है।\n\nवह बोलती है।》",
+      );
+      expect(multiParaTypst).not.toContain("《");
+      expect(multiParaTypst).not.toContain("》");
+      expect(multiParaTypst).toContain("यह आभा है।");
+      expect(multiParaTypst).toContain("वह बोलती है।");
+
+      const nonDevaTypst = convertMarkdownToTypst("Latein: 《rāmaḥ》");
+      expect(nonDevaTypst).toContain("《rāmaḥ》");
+      expect(nonDevaTypst).not.toContain('fill: rgb("#b22222")');
+
+      const mixedTypst = convertMarkdownToTypst("《यह (Abha) है।》");
+      expect(mixedTypst).not.toContain("《");
+      expect(mixedTypst).toContain(
+        '#text(font: ("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT"), fill: rgb("#b22222"))[यह]',
+      );
+      expect(mixedTypst).toContain(" (Abha) ");
+      expect(mixedTypst).toContain(
+        '#text(font: ("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT"), fill: rgb("#b22222"))[है।]',
+      );
+
+      expect(convertMarkdownToTypst("《राम》 ||")).toContain("राम ॥]");
+      expect(convertMarkdownToTypst("《राम ||》")).toContain("राम ॥]");
+      expect(convertMarkdownToTypst("《राम》|")).toContain("राम।]");
+    });
   });
 });

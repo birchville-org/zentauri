@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.4
+- **Mehrzeilige & mehrabsätzige Devanāgarī-Doppelklammern (`markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** `《...》`- und `⟪...⟫`-Blöcke über mehrere Zeilen, Inline-Formatierungen und Absätze hinweg werden nun in Vorschau, HTML-Export, Typst-PDF-Export (inklusive konsistentem Aussen-Danda-Abstand) sowie im CodeMirror Live-Preview korrekt gerendert.
+- **Reine Devanāgarī-Aktivierung & Skript-Segmentierung (`devanagari.ts`):** Doppelklammern ohne Devanāgarī (z. B. `《rāmaḥ》`) bleiben inklusive Klammern als normaler Text erhalten; bei gemischten Inhalten werden ausschliesslich die Devanāgarī-Läufe mit `.sanskrit-dev` und Devanāgarī-Fonts ausgezeichnet.
+- **Abschnittsweise Klammer-Reparatur (`auto-repair.ts`):** Prüft die Balance von `《...》` und `⟪...⟫` über ganze Abschnitte statt pro Einzelzeile, damit geschlossene mehrzeilige Absätze nicht verfälscht werden.
+
+---
+
 ### ZenTauri v2.1.3
 - **2-Spalten-Settings-Dialog (`Settings.vue`):** Neugestaltung der Einstellungen mit linker Sektionsnavigation, Scroll-Spy (`relative` Scroll-Container), gruppierten Einstellungs-Karten, Switch-Buttons, Live-Vorschau für Theme/Schriftgrösse und Save/Cancel-Draft-Semantik.
 - **Globaler `⌘,` / `Ctrl+,` Settings-Shortcut (`App.vue`, `src-tauri/src/lib.rs`, `helpContent.ts`):** Globales Tastaturkürzel auch bei aktivem Editor-Fokus sowie nativer `File > Settings...`-Menüpunkt auf Nicht-macOS-Systemen ergänzt.

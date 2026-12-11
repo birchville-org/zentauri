@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.4
+- **Multi-Line & Multi-Paragraph Devanāgarī Chevrons (`markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** Softbreak-separated lines, inline bold/italic spans, and multi-paragraph `《...》` / `⟪...⟫` blocks now render reliably across Preview, Standalone HTML, Typst PDF export (with consistent outer danda spacing), and CodeMirror Live Preview.
+- **Devanāgarī-Only Activation & Script Splitting (`devanagari.ts`):** Chevrons without Devanāgarī (such as `《rāmaḥ》`) remain literal text including brackets; mixed-script blocks apply `.sanskrit-dev` and Devanāgarī font stacks exclusively to Devanāgarī runs.
+- **Section-Scoped Auto-Repair (`auto-repair.ts`):** Preserves balanced multi-line and multi-paragraph `《...》` / `⟪...⟫` blocks instead of appending spurious closing brackets to the first line.
+
+---
+
 ### ZenTauri v2.1.3
 - **2-Column Settings Dialog (`Settings.vue`):** Redesigned Settings with sidebar section navigation, scroll-spy (`relative` scroll container), grouped cards, pill switches, live theme/font preview, and explicit Save/Cancel draft semantics.
 - **Global `⌘,` / `Ctrl+,` Settings Shortcut (`App.vue`, `src-tauri/src/lib.rs`, `helpContent.ts`):** Added global `Cmd+,` / `Ctrl+,` handling across editor focus states plus non-macOS `File > Settings...` native menu integration.

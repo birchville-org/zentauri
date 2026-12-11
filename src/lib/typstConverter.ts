@@ -3,7 +3,15 @@ import container from "markdown-it-container";
 // @ts-ignore
 import multimdTable from "markdown-it-multimd-table";
 import { BLOCK_CONTAINERS } from "./containers";
-import { katexMathPlugin, normalizeMarkdownSource } from "./markdown";
+import { hasDevanagari, splitDevanagariRuns } from "./devanagari";
+import {
+  katexMathPlugin,
+  multilineSanskritPlugin,
+  normalizeMarkdownSource,
+} from "./markdown";
+
+const DEVANAGARI_TYPST_FONT =
+  '("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT")';
 
 // Initialize a clean markdown-it instance specifically for Typst AST generation
 const mdTypst = new MarkdownIt({ html: false })
@@ -14,7 +22,8 @@ const mdTypst = new MarkdownIt({ html: false })
     multibody: true,
     autolabel: true,
   })
-  .use(katexMathPlugin);
+  .use(katexMathPlugin)
+  .use(multilineSanskritPlugin);
 
 const TYPST_CONTAINERS = Array.from(
   new Set(BLOCK_CONTAINERS.map((c) => c.name)),
@@ -361,6 +370,20 @@ export function latexToTypstMath(latex: string): string {
   return res;
 }
 
+function wrapTypstDevanagariSpan(escapedText: string): string {
+  return `#text(font: ${DEVANAGARI_TYPST_FONT}, fill: rgb("#b22222"))[${escapedText}]`;
+}
+
+function wrapTypstDevanagariText(content: string): string {
+  let out = "";
+  for (const run of splitDevanagariRuns(content)) {
+    if (!run.text) continue;
+    const escaped = escapeTypst(run.text);
+    out += run.isDevanagari ? wrapTypstDevanagariSpan(escaped) : escaped;
+  }
+  return out;
+}
+
 function processInlineScholarly(rawText: string, inTable = false): string {
   const regex = inTable
     ? /([⟪《][^⟫⟩》]+[⟫⟩》](?:\s*\|\|?)?)|(:sig\[.*?\])|(:mark\[.*?\])|((?<!:):br(?![a-zA-Z_]))|((?<![\w:-]):indent(?!\w))/g
@@ -376,16 +399,29 @@ function processInlineScholarly(rawText: string, inTable = false): string {
 
     const matchedStr = match[0];
     if (match[1]) {
-      // Sanskrit
+      // Devanagari scholarly chevrons (inactive if no Devanagari characters inside)
       const sktMatch = matchedStr.match(/^[⟪《]([^⟫⟩》]+)[⟫⟩》](\s*\|\|?)?$/);
       if (sktMatch) {
-        const content = sktMatch[1];
-        const pipe = sktMatch[2];
-        let danda = "";
-        if (pipe) {
-          danda = ` ${pipe.trim() === "||" ? "॥" : "।"}`;
+        let content = sktMatch[1];
+        if (!hasDevanagari(content)) {
+          result += escapeTypst(matchedStr);
+        } else {
+          const pipeOutside = sktMatch[2];
+          let danda = "";
+          if (pipeOutside) {
+            const outsideMatch = pipeOutside.match(/^(\s*)(\|\|?)$/);
+            if (outsideMatch) {
+              danda = `${outsideMatch[1]}${outsideMatch[2] === "||" ? "॥" : "।"}`;
+            }
+          } else {
+            const pipeInside = content.match(/(\s*)(\|\|?)$/);
+            if (pipeInside) {
+              danda = `${pipeInside[1]}${pipeInside[2] === "||" ? "॥" : "।"}`;
+              content = content.slice(0, -pipeInside[0].length);
+            }
+          }
+          result += wrapTypstDevanagariText(`${content}${danda}`);
         }
-        result += `#text(font: ("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT"), fill: rgb("#b22222"))[${escapeTypst(content)}${danda}]`;
       } else {
         result += escapeTypst(matchedStr);
       }
@@ -626,10 +662,23 @@ export function convertMarkdownToTypst(
         break;
       case "inline":
         if (token.children) {
+          let sanskritSpanDepth = 0;
           for (const child of token.children) {
             switch (child.type) {
               case "text":
                 typstCode += processInlineScholarly(child.content, inTable);
+                break;
+              case "span_open":
+                if (child.attrGet("class") === "sanskrit-dev") {
+                  typstCode += `#text(font: ${DEVANAGARI_TYPST_FONT}, fill: rgb("#b22222"))[`;
+                  sanskritSpanDepth++;
+                }
+                break;
+              case "span_close":
+                if (sanskritSpanDepth > 0) {
+                  typstCode += "]";
+                  sanskritSpanDepth--;
+                }
                 break;
               case "strong_open":
                 typstCode += "*";

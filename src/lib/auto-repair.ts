@@ -219,56 +219,75 @@ export function autoRepairMarkdown(src: string): AutoRepairResult {
     repairedCount += nestingResult.adjustedCount;
   }
 
-  // 2. Sanskrit brackets repair - only per-line outside code blocks, without appending to end of document
-  const rawLines = text.split("\n");
+  // 2. Chevron brackets repair across multi-line/multi-paragraph blocks (outside code fences)
+  const repairedLines = text.split("\n");
   let inCodeFence = false;
   let codeFenceChar = "";
   let codeFenceLen = 0;
+  let openDouble = 0;
+  let openSpecial = 0;
+  let lastContentLineIdx = -1;
 
-  const repairedLines = rawLines.map((line) => {
+  const appendClosingToLastContentLine = () => {
+    if (lastContentLineIdx < 0 || (openDouble === 0 && openSpecial === 0)) {
+      openDouble = 0;
+      openSpecial = 0;
+      return;
+    }
+    const suffix = `${"》".repeat(openDouble)}${"⟫".repeat(openSpecial)}`;
+    const line = repairedLines[lastContentLineIdx];
+    repairedLines[lastContentLineIdx] = line.endsWith("\r")
+      ? `${line.slice(0, -1)}${suffix}\r`
+      : `${line}${suffix}`;
+    didRepair = true;
+    repairedCount += openDouble + openSpecial;
+    openDouble = 0;
+    openSpecial = 0;
+  };
+
+  for (let i = 0; i < repairedLines.length; i++) {
+    const line = repairedLines[i];
     const fenceMatch = line.match(/^[ \t]*(`{3,}|~{3,})/);
     if (fenceMatch) {
       const char = fenceMatch[1][0];
       const len = fenceMatch[1].length;
       if (!inCodeFence) {
+        appendClosingToLastContentLine();
+        lastContentLineIdx = -1;
         inCodeFence = true;
         codeFenceChar = char;
         codeFenceLen = len;
-        return line;
+        continue;
       }
       if (char === codeFenceChar && len >= codeFenceLen) {
         inCodeFence = false;
-        return line;
+        continue;
       }
     }
 
     if (inCodeFence) {
-      return line;
+      continue;
     }
 
-    let modified = line;
-    // Check line-level unclosed 《 ... 》
-    const openDouble = (modified.match(/《/g) || []).length;
-    const closeDouble = (modified.match(/》/g) || []).length;
-    if (openDouble > closeDouble) {
-      const diff = openDouble - closeDouble;
-      modified += "》".repeat(diff);
-      didRepair = true;
-      repairedCount += diff;
+    if (/^[ \t]*(?:#{1,6}\s+|:{3,})/.test(line)) {
+      appendClosingToLastContentLine();
+      lastContentLineIdx = -1;
+      continue;
     }
 
-    // Check line-level unclosed ⟪ ... ⟫
-    const openSpecial = (modified.match(/⟪/g) || []).length;
-    const closeSpecial = (modified.match(/⟫/g) || []).length;
-    if (openSpecial > closeSpecial) {
-      const diff = openSpecial - closeSpecial;
-      modified += "⟫".repeat(diff);
-      didRepair = true;
-      repairedCount += diff;
+    for (const ch of line) {
+      if (ch === "《") openDouble++;
+      else if (ch === "》" && openDouble > 0) openDouble--;
+      else if (ch === "⟪") openSpecial++;
+      else if (ch === "⟫" && openSpecial > 0) openSpecial--;
     }
 
-    return modified;
-  });
+    if (line.trim().length > 0) {
+      lastContentLineIdx = i;
+    }
+  }
+
+  appendClosingToLastContentLine();
 
   if (didRepair) {
     text = repairedLines.join("\n");

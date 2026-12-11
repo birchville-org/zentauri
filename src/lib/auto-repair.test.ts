@@ -36,6 +36,30 @@ describe("autoRepairMarkdown", () => {
     expect(result.repairedCount).toBe(1);
   });
 
+  it("should leave balanced multi-line and multi-paragraph chevrons untouched", () => {
+    const multiLine = "《Zeile 1\nZeile 2\nZeile 3》";
+    expect(autoRepairMarkdown(multiLine)).toEqual({
+      repaired: multiLine,
+      didRepair: false,
+      repairedCount: 0,
+    });
+
+    const multiPara = "《Absatz 1\n\nAbsatz 2》";
+    expect(autoRepairMarkdown(multiPara)).toEqual({
+      repaired: multiPara,
+      didRepair: false,
+      repairedCount: 0,
+    });
+  });
+
+  it("should auto-close unclosed multi-line chevrons at the end of the last content line", () => {
+    const input = "《Zeile 1\nZeile 2";
+    const result = autoRepairMarkdown(input);
+    expect(result.didRepair).toBe(true);
+    expect(result.repaired).toBe("《Zeile 1\nZeile 2》");
+    expect(result.repairedCount).toBe(1);
+  });
+
   it("should elevate outer container colons when an inner container is nested inside it", () => {
     const input = `::: note-box [Notiz]
 Hier ist ein wichtiger Hinweis.

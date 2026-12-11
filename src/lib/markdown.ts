@@ -12,6 +12,7 @@ import markdownItFootnote from "markdown-it-footnote";
 import multimdTable from "markdown-it-multimd-table";
 import { render as renderPele } from "pele";
 import { adjustContainerNesting } from "./auto-repair";
+import { hasDevanagari, splitDevanagariRuns } from "./devanagari";
 import { recordRendererPerf } from "./perf";
 
 type Token = Parameters<
@@ -25,6 +26,13 @@ type StateInline = Parameters<
   : any;
 
 type StateBlock = Parameters<MarkdownIt["block"]["ruler"]["after"]>[2] extends (
+  state: infer S,
+  ...args: never[]
+) => unknown
+  ? S
+  : any;
+
+type StateCore = Parameters<MarkdownIt["core"]["ruler"]["push"]>[1] extends (
   state: infer S,
   ...args: never[]
 ) => unknown
@@ -436,6 +444,614 @@ function setupSourceLines(mdInstance: MarkdownIt) {
   });
 }
 
+type InlineAtom =
+  | { kind: "open"; raw: string; sourceChildIdx: number }
+  | { kind: "close"; raw: string; sourceChildIdx: number }
+  | { kind: "text"; content: string; sourceChildIdx: number }
+  | { kind: "token"; token: Token; sourceChildIdx: number };
+
+const CHEVRON_ATOM_RE = /([⟪《]|[⟫⟩》](?:\s*\|\|?)?)/g;
+const OPEN_CHEVRON_CHAR_RE = /[⟪《]/;
+const CLOSE_CHEVRON_CHAR_RE = /[⟫⟩》]/;
+
+function isMatchingChevronCloser(openRaw: string, closeRaw: string): boolean {
+  const closeChar = closeRaw[0];
+  if (openRaw === "《") return closeChar === "》" || closeChar === "⟩";
+  if (openRaw === "⟪") return closeChar === "⟫" || closeChar === "⟩";
+  return false;
+}
+
+function createSanskritSpanTokens(state: StateCore): {
+  open: Token;
+  close: Token;
+} {
+  const open = new state.Token("span_open", "span", 1);
+  open.attrs = [
+    ["class", "sanskrit-dev"],
+    ["translate", "no"],
+    ["lang", "sa"],
+  ];
+  const close = new state.Token("span_close", "span", -1);
+  return { open, close };
+}
+
+function makeTextToken(state: StateCore, content: string): Token {
+  const token = new state.Token("text", "", 0);
+  token.content = content;
+  return token;
+}
+
+function pushDevanagariSegmentedText(
+  out: Token[],
+  content: string,
+  state: StateCore,
+): void {
+  const runs = splitDevanagariRuns(content);
+  for (const run of runs) {
+    if (!run.text) continue;
+    if (run.isDevanagari) {
+      const { open, close } = createSanskritSpanTokens(state);
+      out.push(open, makeTextToken(state, run.text), close);
+    } else {
+      out.push(makeTextToken(state, run.text));
+    }
+  }
+}
+
+const SCHOLARLY_TABLE_RE =
+  /([⟪《][^⟫⟩》]+[⟫⟩》](?:\s*\|\|?)?|(?<![\w:-]):[a-zA-Z][a-zA-Z0-9_-]*\[(?:[^[\]]|\[[^[\]]*\])*\]|(?<!:):br(?![a-zA-Z_])|(?<![\w:-]):indent(?!\w))/;
+const SCHOLARLY_NORMAL_RE =
+  /([⟪《][^⟫⟩》]+[⟫⟩》](?:\s*\|\|?)?|(?<![\w:-]):[a-zA-Z][a-zA-Z0-9_-]*\[(?:[^[\]]|\[[^[\]]*\])*\])/;
+const SCHOLARLY_CHEVRON_FULL_RE = /^[⟪《].*[⟫⟩》](?:\s*\|\|?)?$/;
+const SCHOLARLY_DIRECTIVE_RE =
+  /^:[a-zA-Z][a-zA-Z0-9_-]*\[(?:[^[\]]|\[[^[\]]*\])*\]$/;
+
+function extractScholarlyChevronMatches(
+  content: string,
+  insideTable: boolean,
+  out: string[],
+): void {
+  const re = insideTable ? SCHOLARLY_TABLE_RE : SCHOLARLY_NORMAL_RE;
+  if (!re.test(content)) return;
+  const parts = content.split(re);
+  for (const part of parts) {
+    if (!part) continue;
+    if (SCHOLARLY_CHEVRON_FULL_RE.test(part)) {
+      out.push(part);
+    } else if (SCHOLARLY_DIRECTIVE_RE.test(part)) {
+      const bracketPos = part.indexOf("[");
+      extractScholarlyChevronMatches(
+        part.slice(bracketPos + 1, -1),
+        insideTable,
+        out,
+      );
+    }
+  }
+}
+
+function isSanskritDevSpanOpen(token: Token | undefined): boolean {
+  return (
+    token?.type === "span_open" && token.attrGet?.("class") === "sanskrit-dev"
+  );
+}
+
+function reconcileCapturedScholarlySpans(
+  inlineToken: Token,
+  capturedQueue: string[] | undefined,
+  state: StateCore,
+): void {
+  const children = inlineToken.children;
+  if (!children || !capturedQueue || capturedQueue.length === 0) return;
+
+  const nextChildren: Token[] = [];
+  let i = 0;
+  let changed = false;
+
+  while (i < children.length) {
+    const child = children[i];
+    if (
+      isSanskritDevSpanOpen(child) &&
+      children[i + 1]?.type === "text" &&
+      children[i + 2]?.type === "span_close"
+    ) {
+      const rawOriginal = capturedQueue.shift();
+      const innerText = children[i + 1].content;
+      changed = true;
+      if (!hasDevanagari(rawOriginal ?? innerText)) {
+        nextChildren.push(makeTextToken(state, rawOriginal ?? innerText));
+      } else {
+        pushDevanagariSegmentedText(nextChildren, innerText, state);
+      }
+      i += 3;
+      continue;
+    }
+    nextChildren.push(child);
+    i++;
+  }
+
+  if (changed) {
+    inlineToken.children = nextChildren;
+  }
+}
+
+function splitInlineChildrenToAtoms(children: Token[]): InlineAtom[] {
+  const atoms: InlineAtom[] = [];
+  for (let childIdx = 0; childIdx < children.length; childIdx++) {
+    const child = children[childIdx];
+    if (child.type !== "text") {
+      atoms.push({ kind: "token", token: child, sourceChildIdx: childIdx });
+      continue;
+    }
+
+    const parts = child.content.split(CHEVRON_ATOM_RE);
+    for (const part of parts) {
+      if (!part) continue;
+      if (part === "《" || part === "⟪") {
+        atoms.push({ kind: "open", raw: part, sourceChildIdx: childIdx });
+      } else if (/^[⟫⟩》](?:\s*\|\|?)?$/.test(part)) {
+        atoms.push({ kind: "close", raw: part, sourceChildIdx: childIdx });
+      } else {
+        atoms.push({ kind: "text", content: part, sourceChildIdx: childIdx });
+      }
+    }
+  }
+  return atoms;
+}
+
+function pushAtomAsToken(
+  out: Token[],
+  atom: InlineAtom,
+  state: StateCore,
+): void {
+  if (atom.kind === "token") {
+    out.push(atom.token);
+    return;
+  }
+  const content = atom.kind === "text" ? atom.content : atom.raw;
+  if (content) {
+    out.push(makeTextToken(state, content));
+  }
+}
+
+function resolveChevronDanda(
+  innerAtoms: InlineAtom[],
+  closeRaw: string,
+): { adjustedAtoms: InlineAtom[] } {
+  const outsideMatch = closeRaw.match(/^[⟫⟩》](\s*)(\|\|?)$/);
+  let dandaSuffix = "";
+  let adjusted = innerAtoms;
+
+  if (outsideMatch) {
+    const danda = outsideMatch[2] === "||" ? "॥" : "।";
+    dandaSuffix = `${outsideMatch[1]}${danda}`;
+  } else if (innerAtoms.length > 0) {
+    const lastIdx = innerAtoms.length - 1;
+    const last = innerAtoms[lastIdx];
+    if (last.kind === "text") {
+      const insideMatch = last.content.match(/(\s*)(\|\|?)$/);
+      if (insideMatch) {
+        const danda = insideMatch[2] === "||" ? "॥" : "।";
+        const trimmed = last.content.slice(0, -insideMatch[0].length);
+        adjusted = innerAtoms.slice();
+        if (trimmed) {
+          adjusted[lastIdx] = { ...last, content: trimmed };
+        } else {
+          adjusted.pop();
+        }
+        dandaSuffix = `${insideMatch[1]}${danda}`;
+      }
+    }
+  }
+
+  if (dandaSuffix) {
+    const updated = adjusted === innerAtoms ? innerAtoms.slice() : adjusted;
+    const lastIdx = updated.length - 1;
+    if (lastIdx >= 0 && updated[lastIdx].kind === "text") {
+      const prev = updated[lastIdx] as Extract<InlineAtom, { kind: "text" }>;
+      updated[lastIdx] = { ...prev, content: prev.content + dandaSuffix };
+    } else {
+      updated.push({ kind: "text", content: dandaSuffix, sourceChildIdx: -1 });
+    }
+    return { adjustedAtoms: updated };
+  }
+
+  return { adjustedAtoms: adjusted };
+}
+
+function atomsHaveDevanagari(atoms: InlineAtom[]): boolean {
+  for (const atom of atoms) {
+    if (atom.kind === "text" && hasDevanagari(atom.content)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function emitSegmentedAtoms(
+  out: Token[],
+  atoms: InlineAtom[],
+  state: StateCore,
+): void {
+  for (const atom of atoms) {
+    if (atom.kind === "token") {
+      out.push(atom.token);
+      continue;
+    }
+    const content = atom.kind === "text" ? atom.content : atom.raw;
+    if (content) {
+      pushDevanagariSegmentedText(out, content, state);
+    }
+  }
+}
+
+function rewriteCrossTokenChevronsInInline(
+  inlineToken: Token,
+  state: StateCore,
+): void {
+  const children = inlineToken.children;
+  if (!children || children.length === 0) return;
+
+  let hasOpen = false;
+  let hasClose = false;
+  for (const child of children) {
+    if (child.type !== "text") continue;
+    if (OPEN_CHEVRON_CHAR_RE.test(child.content)) hasOpen = true;
+    if (CLOSE_CHEVRON_CHAR_RE.test(child.content)) hasClose = true;
+  }
+  if (!hasOpen || !hasClose) return;
+
+  const atoms = splitInlineChildrenToAtoms(children);
+  const nextChildren: Token[] = [];
+  let depth = 0;
+  let idx = 0;
+  let changed = false;
+
+  while (idx < atoms.length) {
+    const atom = atoms[idx];
+    if (atom.kind === "token") {
+      depth += atom.token.nesting;
+      nextChildren.push(atom.token);
+      idx++;
+      continue;
+    }
+
+    if (atom.kind === "open") {
+      let scanDepth = depth;
+      let matchIdx = -1;
+
+      for (let j = idx + 1; j < atoms.length; j++) {
+        const candidate = atoms[j];
+        if (candidate.kind === "token") {
+          scanDepth += candidate.token.nesting;
+          if (scanDepth < depth) break;
+          continue;
+        }
+        if (scanDepth !== depth) continue;
+        if (
+          candidate.kind === "open" &&
+          candidate.sourceChildIdx !== atom.sourceChildIdx
+        ) {
+          break;
+        }
+        if (
+          candidate.kind === "close" &&
+          isMatchingChevronCloser(atom.raw, candidate.raw)
+        ) {
+          matchIdx = j;
+          break;
+        }
+      }
+
+      if (matchIdx !== -1) {
+        const closeAtom = atoms[matchIdx];
+        if (closeAtom.kind === "close") {
+          const rawInner = atoms.slice(idx + 1, matchIdx);
+          // Leave same-token pairs untouched (mdTypst / already reconciled by Pass 0)
+          // and leave non-Devanāgarī spans completely literal including chevrons
+          if (
+            atom.sourceChildIdx === closeAtom.sourceChildIdx ||
+            !atomsHaveDevanagari(rawInner)
+          ) {
+            for (let k = idx; k <= matchIdx; k++) {
+              pushAtomAsToken(nextChildren, atoms[k], state);
+            }
+          } else {
+            changed = true;
+            const { adjustedAtoms } = resolveChevronDanda(
+              rawInner,
+              closeAtom.raw,
+            );
+            emitSegmentedAtoms(nextChildren, adjustedAtoms, state);
+          }
+          idx = matchIdx + 1;
+          continue;
+        }
+      }
+    }
+
+    pushAtomAsToken(nextChildren, atom, state);
+    idx++;
+  }
+
+  if (changed) {
+    inlineToken.children = nextChildren;
+  }
+}
+
+function findUnmatchedDepthZeroChevron(
+  inlineToken: Token,
+  targetKind: "open" | "close",
+  matchOpenRaw?: string,
+): { atomIndex: number; atoms: InlineAtom[] } | null {
+  const children = inlineToken.children;
+  if (!children || children.length === 0) return null;
+
+  const atoms = splitInlineChildrenToAtoms(children);
+  let depth = 0;
+
+  if (targetKind === "open") {
+    let lastOpen: { atomIndex: number; raw: string } | null = null;
+    for (let i = 0; i < atoms.length; i++) {
+      const atom = atoms[i];
+      if (atom.kind === "token") {
+        depth += atom.token.nesting;
+        continue;
+      }
+      if (depth !== 0) continue;
+      if (atom.kind === "open") {
+        lastOpen = { atomIndex: i, raw: atom.raw };
+      } else if (
+        atom.kind === "close" &&
+        lastOpen &&
+        isMatchingChevronCloser(lastOpen.raw, atom.raw)
+      ) {
+        lastOpen = null;
+      }
+    }
+    return lastOpen ? { atomIndex: lastOpen.atomIndex, atoms } : null;
+  }
+
+  let i = 0;
+  while (i < atoms.length) {
+    const atom = atoms[i];
+    if (atom.kind === "token") {
+      depth += atom.token.nesting;
+      i++;
+      continue;
+    }
+    if (depth !== 0) {
+      i++;
+      continue;
+    }
+    if (atom.kind === "open") {
+      // Allow balanced same-token non-Devanāgarī chevrons inside closing paragraph,
+      // but abort if an unmatched opener begins a new outer span
+      let sameTokenClose = -1;
+      for (let k = i + 1; k < atoms.length; k++) {
+        const cand = atoms[k];
+        if (cand.sourceChildIdx !== atom.sourceChildIdx) break;
+        if (
+          cand.kind === "close" &&
+          isMatchingChevronCloser(atom.raw, cand.raw)
+        ) {
+          sameTokenClose = k;
+          break;
+        }
+      }
+      if (sameTokenClose === -1) return null;
+      i = sameTokenClose + 1;
+      continue;
+    }
+    if (
+      atom.kind === "close" &&
+      (!matchOpenRaw || isMatchingChevronCloser(matchOpenRaw, atom.raw))
+    ) {
+      return { atomIndex: i, atoms };
+    }
+    i++;
+  }
+  return null;
+}
+
+function paragraphHasDevanagari(inlineToken: Token): boolean {
+  for (const child of inlineToken.children || []) {
+    if (child.type === "text" && hasDevanagari(child.content)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function segmentAllParagraphText(inlineToken: Token, state: StateCore): void {
+  const children = inlineToken.children;
+  if (!children || children.length === 0) return;
+
+  const nextChildren: Token[] = [];
+  for (const child of children) {
+    if (child.type === "text" && child.content) {
+      pushDevanagariSegmentedText(nextChildren, child.content, state);
+    } else {
+      nextChildren.push(child);
+    }
+  }
+  inlineToken.children = nextChildren;
+}
+
+function rewriteCrossParagraphChevrons(state: StateCore): void {
+  const tokens = state.tokens;
+  let i = 0;
+
+  while (i < tokens.length) {
+    if (
+      tokens[i].type !== "paragraph_open" ||
+      tokens[i + 1]?.type !== "inline" ||
+      tokens[i + 2]?.type !== "paragraph_close"
+    ) {
+      i++;
+      continue;
+    }
+
+    const baseLevel = tokens[i].level;
+    const paraInlineIndices: number[] = [];
+    let j = i;
+    while (
+      j + 2 < tokens.length &&
+      tokens[j].type === "paragraph_open" &&
+      tokens[j].level === baseLevel &&
+      tokens[j + 1].type === "inline" &&
+      tokens[j + 2].type === "paragraph_close"
+    ) {
+      paraInlineIndices.push(j + 1);
+      j += 3;
+    }
+
+    let p = 0;
+    while (p < paraInlineIndices.length) {
+      const startInline = tokens[paraInlineIndices[p]];
+      const openInfo = findUnmatchedDepthZeroChevron(startInline, "open");
+      if (!openInfo) {
+        p++;
+        continue;
+      }
+
+      const openAtom = openInfo.atoms[openInfo.atomIndex];
+      if (openAtom.kind !== "open") {
+        p++;
+        continue;
+      }
+
+      let endParaPos = -1;
+      let closeInfo: { atomIndex: number; atoms: InlineAtom[] } | null = null;
+      for (let q = p + 1; q < paraInlineIndices.length; q++) {
+        const candidateInline = tokens[paraInlineIndices[q]];
+        const foundClose = findUnmatchedDepthZeroChevron(
+          candidateInline,
+          "close",
+          openAtom.raw,
+        );
+        if (foundClose) {
+          endParaPos = q;
+          closeInfo = foundClose;
+          break;
+        }
+        if (findUnmatchedDepthZeroChevron(candidateInline, "open")) {
+          break;
+        }
+      }
+
+      if (endParaPos === -1 || !closeInfo) {
+        p++;
+        continue;
+      }
+
+      const closeAtom = closeInfo.atoms[closeInfo.atomIndex];
+      if (closeAtom.kind !== "close") {
+        p++;
+        continue;
+      }
+
+      const startTailAtoms = openInfo.atoms.slice(openInfo.atomIndex + 1);
+      const endHeadAtoms = closeInfo.atoms.slice(0, closeInfo.atomIndex);
+      let containsDeva =
+        atomsHaveDevanagari(startTailAtoms) ||
+        atomsHaveDevanagari(endHeadAtoms);
+      if (!containsDeva) {
+        for (let m = p + 1; m < endParaPos; m++) {
+          if (paragraphHasDevanagari(tokens[paraInlineIndices[m]])) {
+            containsDeva = true;
+            break;
+          }
+        }
+      }
+
+      // Non-Devanāgarī multi-paragraph chevrons remain literal text
+      if (!containsDeva) {
+        p = endParaPos;
+        continue;
+      }
+
+      // 1. Opening paragraph: preserve atoms before opener, segment Devanāgarī runs after opener
+      const startChildren: Token[] = [];
+      for (let k = 0; k < openInfo.atomIndex; k++) {
+        pushAtomAsToken(startChildren, openInfo.atoms[k], state);
+      }
+      emitSegmentedAtoms(startChildren, startTailAtoms, state);
+      startInline.children = startChildren;
+
+      // 2. Intermediate paragraphs: keep inside own <p>, segment Devanāgarī runs only
+      for (let m = p + 1; m < endParaPos; m++) {
+        segmentAllParagraphText(tokens[paraInlineIndices[m]], state);
+      }
+
+      // 3. Closing paragraph: resolve danda + segment Devanāgarī before closer, keep tail literal
+      const endInline = tokens[paraInlineIndices[endParaPos]];
+      const { adjustedAtoms: resolvedEndHead } = resolveChevronDanda(
+        endHeadAtoms,
+        closeAtom.raw,
+      );
+      const endChildren: Token[] = [];
+      emitSegmentedAtoms(endChildren, resolvedEndHead, state);
+      for (let k = closeInfo.atomIndex + 1; k < closeInfo.atoms.length; k++) {
+        pushAtomAsToken(endChildren, closeInfo.atoms[k], state);
+      }
+      endInline.children = endChildren;
+
+      p = endParaPos;
+    }
+
+    i = j;
+  }
+}
+
+export function multilineSanskritPlugin(mdInstance: MarkdownIt): void {
+  const capturedByInline = new WeakMap<Token, string[]>();
+
+  try {
+    mdInstance.core.ruler.before(
+      "scholarly_fixes",
+      "capture_scholarly_chevrons",
+      (state) => {
+        let insideTable = false;
+        for (const token of state.tokens) {
+          if (token.type === "table_open") {
+            insideTable = true;
+          } else if (token.type === "table_close") {
+            insideTable = false;
+          }
+          if (token.type !== "inline" || !token.children) continue;
+
+          const queue: string[] = [];
+          for (const child of token.children) {
+            if (child.type === "text") {
+              extractScholarlyChevronMatches(child.content, insideTable, queue);
+            }
+          }
+          if (queue.length > 0) {
+            capturedByInline.set(token, queue);
+          }
+        }
+        return true;
+      },
+    );
+  } catch {
+    // scholarly_fixes is not registered on basic/typst instances
+  }
+
+  mdInstance.core.ruler.push("multiline_sanskrit_chevrons", (state) => {
+    for (const token of state.tokens) {
+      if (token.type !== "inline") continue;
+      reconcileCapturedScholarlySpans(
+        token,
+        capturedByInline.get(token),
+        state,
+      );
+      rewriteCrossTokenChevronsInInline(token, state);
+    }
+    rewriteCrossParagraphChevrons(state);
+    return true;
+  });
+}
+
 function createBaseMarkdownIt(): MarkdownIt {
   const instance = new MarkdownIt({ html: true })
     .use(multimdTable, {
@@ -460,12 +1076,14 @@ import { BLOCK_CONTAINERS, REGISTERED_CONTAINER_NAMES } from "./containers";
 export { BLOCK_CONTAINERS, REGISTERED_CONTAINER_NAMES } from "./containers";
 
 const mdBasic = createBaseMarkdownIt();
-const mdExtended = createBaseMarkdownIt().use(extensiblePlugin, {
-  injectStyles: false,
-  configFile: false,
-  autoNesting: false,
-  blockContainers: BLOCK_CONTAINERS,
-});
+const mdExtended = createBaseMarkdownIt()
+  .use(extensiblePlugin, {
+    injectStyles: false,
+    configFile: false,
+    autoNesting: false,
+    blockContainers: BLOCK_CONTAINERS,
+  })
+  .use(multilineSanskritPlugin);
 
 export function normalizeMarkdownSource(
   src: string,

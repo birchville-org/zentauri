@@ -304,11 +304,111 @@ Ausseres Fazit
     expect(html).toContain("foo:bar[0]");
   });
 
-  it("renders Sanskrit brackets via token streaming with proper attributes and text escaping", () => {
-    const html = renderMarkdown("Sanskrit: 《rāmaḥ & sītā》");
+  it("renders Devanagari chevrons via token streaming with proper attributes and XSS escaping", () => {
+    const html = renderMarkdown("Sanskrit: 《रामः & <script>x</script>सीता》");
     expect(html).toContain(
-      '<span class="sanskrit-dev" translate="no" lang="sa">rāmaḥ &amp; sītā</span>',
+      '<span class="sanskrit-dev" translate="no" lang="sa">रामः</span>',
     );
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">सीता</span>',
+    );
+    expect(html).toContain("&amp;");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("《");
+    expect(html).not.toContain("》");
+  });
+
+  it("keeps non-Devanagari chevrons literal without sanskrit-dev styling or danda conversion", () => {
+    for (const sample of [
+      "Sanskrit: 《rāmaḥ & sītā》",
+      "《Titel》",
+      "⟪test⟫",
+      "《rāmaḥ ||》",
+      ":sig[《rāmaḥ》]",
+    ]) {
+      const html = renderMarkdown(sample);
+      expect(html).not.toContain('class="sanskrit-dev"');
+      expect(html).not.toContain("॥");
+    }
+    expect(renderMarkdown("《rāmaḥ & sītā》")).toContain(
+      "《rāmaḥ &amp; sītā》",
+    );
+    expect(renderMarkdown("⟪test⟫")).toContain("⟪test⟫");
+  });
+
+  it("styles only Devanagari runs inside mixed Devanagari and Latin chevrons", () => {
+    const html = renderMarkdown("《यह (Abha) है।》");
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">यह</span> (Abha) <span class="sanskrit-dev" translate="no" lang="sa">है।</span>',
+    );
+    expect(html).not.toContain("《");
+    expect(html).not.toContain("》");
+  });
+
+  it("renders multi-line Devanagari paragraphs (softbreak lines) without literal chevrons", () => {
+    const md = [
+      "《वह आभा बसु है। वह अठारह साल की है और कोलकाता में रहती है। उसके माता-पिता जी, कोलकाता में रहते हैं।",
+      "आभा का एक बड़ा भाई है। उसका नाम रोहित है। वह शादीशुदा है और हिंगोली में रहता है।",
+      "आभा यूनिवर्सिटी में हिंदी और अंग्रेज़ी सीखती है। वे बंगाली और हिंदी बोलते हैं।》",
+    ].join("\n");
+
+    const html = renderMarkdown(md);
+    expect(html).not.toContain("《");
+    expect(html).not.toContain("》");
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">वह आभा बसु है। वह अठारह साल की है और कोलकाता में रहती है। उसके माता-पिता जी, कोलकाता में रहते हैं।</span>',
+    );
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">आभा का एक बड़ा भाई है। उसका नाम रोहित है। वह शादीशुदा है और हिंगोली में रहता है।</span>',
+    );
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">आभा यूनिवर्सिटी में हिंदी और अंग्रेज़ी सीखती है। वे बंगाली और हिंदी बोलते हैं।</span>',
+    );
+  });
+
+  it("renders multi-line mixed chevrons with bold markup and danda conversion", () => {
+    const html = renderMarkdown("《यह **आभा** (Abha) है।\nबोलती है ||》");
+    expect(html).not.toContain("《");
+    expect(html).not.toContain("》");
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">यह</span> <strong><span class="sanskrit-dev" translate="no" lang="sa">आभा</span></strong>',
+    );
+    expect(html).toContain(" (Abha) ");
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">है।</span>',
+    );
+    expect(html).toContain(
+      '<span class="sanskrit-dev" translate="no" lang="sa">बोलती है ॥</span>',
+    );
+  });
+
+  it("wraps multi-paragraph Devanagari chevrons per paragraph while keeping multi-paragraph Latin literal", () => {
+    const devaHtml = renderMarkdown("《यह आभा है।\n\nवह बोलती है।》");
+    expect(devaHtml).not.toContain("《");
+    expect(devaHtml).not.toContain("》");
+    expect(devaHtml).toContain(
+      '<p><span class="sanskrit-dev" translate="no" lang="sa">यह आभा है।</span></p>',
+    );
+    expect(devaHtml).toContain(
+      '<p><span class="sanskrit-dev" translate="no" lang="sa">वह बोलती है।</span></p>',
+    );
+
+    const latinHtml = renderMarkdown("《Absatz 1\n\nAbsatz 2》");
+    expect(latinHtml).not.toContain('class="sanskrit-dev"');
+    expect(latinHtml).toContain("《Absatz 1");
+    expect(latinHtml).toContain("Absatz 2》");
+  });
+
+  it("keeps unclosed chevrons literal and preserves inline code blocks", () => {
+    const unclosedHtml = renderMarkdown(
+      "《यह आभा\n\nNächster Absatz ohne Klammer.",
+    );
+    expect(unclosedHtml).toContain("《यह आभा");
+    expect(unclosedHtml).not.toContain('class="sanskrit-dev"');
+
+    const codeHtml = renderMarkdown("Code: `《धर्मः》`");
+    expect(codeHtml).toContain("<code>《धर्मः》</code>");
+    expect(codeHtml).not.toContain('class="sanskrit-dev"');
   });
 
   it("renders info and info-box containers with proper custom-block classes", () => {
