@@ -1,3 +1,16 @@
+# Release Notes — ZenTauri v2.1.3
+
+ZenTauri v2.1.3 introduces a 2-column Tolaria-style Settings dialog with Save/Cancel draft semantics, global `⌘,` / `Ctrl+,` Settings shortcut wiring, a labeled left-aligned AutoSave header switch, and updated philological/architecture backlog entries.
+
+## Improvements & Fixes (v2.1.3)
+
+* **2-Column Settings Dialog (`Settings.vue`):** Redesigned Settings into a 2-column split modal with left section navigation (`Appearance`, `Editor`, `Input & Philology`, `Export & Print`, `Updates & About`), scroll-spy synchronization (`relative` scroll container), grouped settings cards, `role="switch"` toggles, live theme/font preview, and explicit Save/Cancel/Escape draft revert semantics (syncing `syncMode` coherently).
+* **Global `⌘,` / `Ctrl+,` Settings Shortcut (`App.vue`, `src-tauri/src/lib.rs`, `helpContent.ts`):** Added idempotent `Cmd+,` / `Ctrl+,` handling in `handleGlobalKeydown` (including inside editor/input elements), added `File > Settings...` on non-macOS platforms alongside the existing macOS app menu entry, and documented the shortcut in `helpContent.ts`.
+* **Header AutoSave Label & Placement (`App.vue`):** Moved the Auto-Save pill switch to the left of the save status indicator with an `AutoSave` label separated by a hairline divider.
+* **Backlog (`BACKLOG.md`):** Documented planned stages for Hindi-IAST / ISO 15919 support, optional Git integration, and Tolaria-inspired core architecture hardening.
+
+---
+
 # Release Notes — ZenTauri v2.1.2
 
 ZenTauri v2.1.2 is a usability patch release adding a direct Auto-Save header toggle and replacing the wide scrolling Syntax Catalog dropdown with an always-visible searchable popover.

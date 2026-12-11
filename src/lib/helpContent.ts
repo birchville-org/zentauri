@@ -24,7 +24,7 @@ ZenTauri deliberately provides a focused, media-neutral set of scholarly syntax 
 :::
 
 ## Shortcuts
-- **Settings:** Click the ⚙️ icon to change themes or font sizes.
+- **Settings:** \`⌘,\` / \`Ctrl+,\` (or click the ⚙️ icon) to change themes, editor options, or font sizes.
 - **Help:** Click the ? icon to open this guide.
 - **Duplicate Active File:** \`⌘⇧D\` / \`Ctrl+Shift+D\`
 - **Repeat Last Command / Redo:** \`⌘Y\` / \`Ctrl+Y\`

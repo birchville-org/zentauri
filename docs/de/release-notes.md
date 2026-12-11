@@ -4,6 +4,14 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.3
+- **2-Spalten-Settings-Dialog (`Settings.vue`):** Neugestaltung der Einstellungen mit linker Sektionsnavigation, Scroll-Spy (`relative` Scroll-Container), gruppierten Einstellungs-Karten, Switch-Buttons, Live-Vorschau für Theme/Schriftgrösse und Save/Cancel-Draft-Semantik.
+- **Globaler `⌘,` / `Ctrl+,` Settings-Shortcut (`App.vue`, `src-tauri/src/lib.rs`, `helpContent.ts`):** Globales Tastaturkürzel auch bei aktivem Editor-Fokus sowie nativer `File > Settings...`-Menüpunkt auf Nicht-macOS-Systemen ergänzt.
+- **Header-AutoSave-Schalter & Label (`App.vue`):** AutoSave-Schalter links neben dem Speicherstatus mit eigenem `AutoSave`-Label platziert.
+- **Backlog-Erweiterungen (`BACKLOG.md`):** Ausbaustufen für Hindi-IAST / ISO 15919, Git-Integration und Architektur-Härtung dokumentiert.
+
+---
+
 ### ZenTauri v2.1.2
 - **Auto-Save-Toggle in der Statusleiste (`App.vue`, `Settings.vue`):** Kompakter Ein-/Aus-Schalter direkt neben der zentrierten Auto-Save-Anzeige im Header, synchronisiert mit `zentauri-settings` und dem Einstellungsdialog.
 - **Immer sichtbares `+ Syntax ▾`-Popover (`EditorRibbon.vue`):** Das breite `<select>` im horizontal scrollenden Bereich wurde durch einen fixierten `+ Syntax ▾`-Button mit Live-Filter und Tastaturnavigation (`ArrowUp`/`ArrowDown` inkl. `scrollIntoView`, `Enter`, `Escape`) ersetzt.

@@ -248,10 +248,67 @@ Bisher öffnen `.pdf`-Dateien in Zentauri gezielt im Dual-PDF-QA-Viewer (Modus 3
 3. **Backend-Evaluation:**
    - Prüfung, ob Text-PDF-Extraktion schlank über das bereits vorhandene `hayro-syntax`-Crate oder über `docling` (PDF-Feature ohne schwere native Dependencies auf macOS/Windows/Linux) umgesetzt wird; reine Scan-PDFs ohne Text-Layer bleiben außerhalb des Scopes (OCR nicht integriert).
 
+---
 
+## 10. Hindi-IAST & ISO 15919 Unterstützung (Eingabe, Transliteration & Rendering)
 
+- **Status:** Backlog
+- **Komponenten:** `src/lib/editor-extensions/sanskrit-compose.ts`, `src/lib/transliteration.ts`, `src-tauri/src/lib.rs`, `src/lib/markdown.ts`, `src/lib/htmlExporter.ts`, `src/lib/typstConverter.ts`, `src/styles.css`, `src/components/Settings.vue`
 
+### Hintergrund & Motivation
+Reines Tippen, Speichern (UTF-8 / NFC-Normalisierung in `src-tauri/src/lib.rs`) und die Anzeige von Devanāgarī-Fonts im Typst-Export sowie die Sprachkennung `hi` (`src/lib/language-detector.ts`) funktionieren bereits. Im Unterschied zu klassischem Sanskrit-IAST erfordert **Hindi-IAST / ISO 15919** jedoch zusätzliche Zeichen (Nukta-Konsonanten wie `क़, ख़, ग़, ज़, ड़, ढ़, फ़` und Nasalvokale / Candrabindu `ã, ā̃, ī̃, ū̃`), eine abweichende Schwa-Tilgung (z. B. `राम` -> `rām` statt `rāma`, `बोलना` -> `bolnā` statt `bolanā`) sowie ein korrektes `lang="hi"`-Tagging für OpenType-`locl`-Features und Barrierefreiheit.
 
+### Geplante Ausbaustufen:
+1. **Stufe 1 (Eingabe & Typografie – kleiner Aufwand):**
+   - **Compose-Keys erweitern (`sanskrit-compose.ts`):** Ergänzung um `ṅ`/`Ṅ`, Nasalvokale (`~a` => `ã` usw., kombinierende Tilde `U+0303` für `ā̃`/`ī̃`/`ū̃` bzw. `m̐`), Nukta-Zeichen (`ḵ`, `ġ`) sowie optionales Profil in `Settings.vue` zur Auflösung des Konflikts `ṛ` (Hindi-Flap `ड़`) vs. `r̥` (ISO 15919 Vokal `ऋ`).
+   - **Font-Fallbacks:** Ergänzung der Latein-Fontstacks in HTML-Export, Preview und Typst-Export (`Gentium Plus`, `Noto Serif`) mit vollständigem OpenType-GPOS-Mark-Positioning für sauber gestapelte Diakritika (`ā̃`, `ī̃`, `ū̃`, `r̥`).
+2. **Stufe 2 (Sprach-Tagging & Rendering):**
+   - **HTML- & Preview-Rendering (`src/lib/markdown.ts`, `src/lib/htmlExporter.ts`):** Sauberes `lang="hi"` bzw. `lang="hi-Latn"` für Hindi-Passagen (z. B. über Frontmatter `lang: hi` oder eigene Direktive `:hi[...]`), ohne das Read-Only-Plugin `markdown-it-extensible` (`《...》` mit festem `lang="sa"`) zu verändern.
+   - **Typst PDF-Export (`src/lib/typstConverter.ts`):** Übergabe von `lang: "hi"` für Hindi-Abschnitte zur Aktivierung lokalisierter Devanāgarī-Ligaturen (`locl`).
+3. **Stufe 3 (Hindi-Transliteration `Hindi-IAST ⇄ Devanāgarī`):**
+   - **Eigener Hindi-Modus im Backend & Fallback (`src-tauri/src/lib.rs`, `src/lib/transliteration.ts`):** Separater Transliterationsmodus neben den bestehenden Sanskrit-Schemata (`IAST` / `HK`), damit klassische Sanskrit-Texte unverändert bleiben.
+   - **Regelwerk:** Vollständiges Nukta-Mapping (`U+093C`), Candrabindu-Unterscheidung (`ं` vs. `ँ`) sowie Hindi-Schwa-Tilgungsregeln (mindestens Wortende ohne Halant; optional mediale Schwa-Tilgung).
+   - **UI-Beschriftungen:** Sprachneutrale Anpassung der Labels in `Settings.vue` und `SynopticView` (die SQLite-Spalten `iast` und `devanagari` in `src-tauri/src/db.rs` sind bereits sprachneutral nutzbar).
 
+---
 
+## 11. Git-Integration (Workspace-Versionierung & Sync)
+
+- **Status:** Backlog
+- **Komponenten:** `src-tauri/src/lib.rs` (natives Git-CLI / `git2` IPC), `src/components/Settings.vue`, `src/components/StatusBar.vue`, optionales Git-Seitenpanel
+
+### Hintergrund & Motivation
+Philologische Editionen, Lektionen und Master-JSON-Korpora liegen typischerweise in Git-Repositories. Eine optionale, zentral abschaltbare Git-Integration nach Vorbild von Tolaria macht Repository-Status, Datei-Änderungen, Verlauf und lokale Commits direkt im Editor nutzbar, ohne den Kern-Editor zu überladen.
+
+### Geplante Ausbaustufen:
+1. **Stufe 1 (Settings & Provider-Prüfung):**
+   - **Master-Toggle „Git-Funktionen aktivieren“:** Blendet Git-Status, Verlauf, Änderungen, Commits und zugehörige Steuerelemente zentral ein oder aus.
+   - **Git-Anbieter & Test:** Auswahl zwischen *Natives Git* (System-`git`) und optional eingebettetem `git2` sowie Aktionsbutton *„Git-Anbieter testen“* zur Vorab-Prüfung der Umgebung vor dem Speichern in den Einstellungen.
+2. **Stufe 2 (Status, Änderungen & Verlauf):**
+   - Anzeige von aktuellem Branch und Dirty-Status in `StatusBar` / `FileTree` sowie Ansicht von Diffs und Commit-Verlauf für das aktive Dokument.
+3. **Stufe 3 (Lokale Commits & optionale Synchronisation):**
+   - Staging und lokale Commits direkt aus der UI unter strikter Beachtung lokaler Git-Hooks (z. B. `gitleaks` `pre-commit`, niemals `--no-verify`).
+   - Optionales Pull-/Fetch-Intervall zum Prüfen auf entfernte Änderungen, jedoch **striktes No-Auto-Push-Prinzip** (Remote-Push ausschliesslich explizit manuell durch den Benutzer).
+
+---
+
+## 12. Architektur-Härtung & Core-Refactoring (Tolaria-Patterns)
+
+- **Status:** Backlog
+- **Komponenten:** `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src/App.vue`, `src/components/Settings.vue`, `src/composables/`
+
+### Hintergrund & Motivation
+Aus dem Tauri-v2-Architekturvergleich mit Tolaria (`refactoringhq/tolaria`) lassen sich gezielt Struktur-, Datensicherheits- und Zuverlässigkeits-Patterns übernehmen — bei bewusster Abgrenzung gegen Feature-Creep (keine eingebauten CLI-Agent-Runner/MCP-Server, kein WYSIWYG-Dual-Editor, keine Telemetrie).
+
+### Geplante Ausbaustufen (priorisiert):
+1. **Stufe 1 (Datensicherheit & WebView-Hygiene – kurzfristig):**
+   - **Atomares Speichern & Pfad-Boundary (`save_file_atomic`):** Off-thread Schreiben über Tempfile im Zielverzeichnis + atomares `rename` sowie serverseitige Workspace-Pfadprüfung in Rust statt direktem Frontend-`writeTextFile` (Schutz gegen Datenverlust bei Auto-Save und grossen `book.json`-Editionen).
+   - **WebView-Shortcut-Hygiene:** Integration von `tauri-plugin-prevent-default` (Blockieren kollidierender Browser-Standardkürzel) sowie sauberes `Escape`-Verhalten im macOS-Vollbildmodus.
+2. **Stufe 2 (Modularisierung & native Settings-Persistenz – mittelfristig):**
+   - **Backend-Modularisierung (`src-tauri/src/`):** Zerlegung von `lib.rs` in abgegrenzte Fachmodule (`menu.rs`, `watcher.rs`, `typst_export.rs`, `pdf_render.rs`, `transliteration.rs`, `ingest.rs`, `settings.rs`).
+   - **Frontend-Composables (`src/composables/`):** Schrittweise Entlastung von `App.vue` durch Auslagerung von Tabs, Export, Shortcuts und Sync-Scroll.
+   - **App-Config-Datei (`settings.rs`):** Persistenz der Installations-Einstellungen als JSON im OS-Config-Verzeichnis (inkl. einmaliger Migration aus `localStorage` und Normalisierungs-Tests); strikte Trennung zwischen App-Installationseinstellungen und inhaltsbezogenen Workspace-/Frontmatter-Konventionen.
+3. **Stufe 3 (Bedienkomfort & grosse Payloads – optional):**
+   - **Command Palette (`Cmd+K` / `Ctrl+K`):** Schlanke Befehlspalette für alle Work-Modes, philologischen Aktionen und explizites „Datei / Workspace von Disk neu laden“ nach externen Änderungen.
+   - **Binär-/Streaming-IPC:** Rohbyte-Transfer (`tauri::ipc::Request` / `Response` mit Header-Metadaten) statt JSON/Base64-Kopien für sehr grosse Payloads (Scan-PDFs, umfangreiche `book.json`-Dateien).
 

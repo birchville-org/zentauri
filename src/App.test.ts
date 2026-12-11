@@ -695,9 +695,16 @@ describe("App Component Integration", () => {
     expect(toggleBtn.exists()).toBe(true);
     expect(toggleBtn.attributes("aria-checked")).toBe("true");
 
+    const autoSaveLabel = wrapper.find("label[for='header-autosave-switch']");
+    expect(autoSaveLabel.exists()).toBe(true);
+    expect(autoSaveLabel.text()).toBe("AutoSave");
+
     await toggleBtn.trigger("click");
     expect(toggleBtn.attributes("aria-checked")).toBe("false");
     expect(wrapper.text()).toContain("Auto-Save Off");
+    expect(wrapper.text().indexOf("AutoSave")).toBeLessThan(
+      wrapper.text().indexOf("Auto-Save Off"),
+    );
     expect(
       JSON.parse(localStorage.getItem("zentauri-settings") || "{}").autoSave,
     ).toBe(false);
@@ -707,5 +714,62 @@ describe("App Component Integration", () => {
     expect(
       JSON.parse(localStorage.getItem("zentauri-settings") || "{}").autoSave,
     ).toBe(true);
+  });
+
+  it("opens Settings modal on Cmd+, and Ctrl+,", async () => {
+    const SettingsStub = defineComponent({
+      props: { isOpen: Boolean },
+      template:
+        "<div data-testid='settings-modal-stub' :data-open='String(isOpen)' />",
+    });
+
+    const wrapper = mountApp({
+      global: {
+        stubs: {
+          Editor: true,
+          Preview: true,
+          Cheatsheet: true,
+          HelpSystem: true,
+          Settings: SettingsStub,
+          SearchPanel: true,
+          OutlinePanel: true,
+          UpdateNotification: true,
+          StatusBar: true,
+          PdfDualViewer: true,
+          SynopticView: true,
+        },
+      },
+    });
+
+    const modal = () => wrapper.find("[data-testid='settings-modal-stub']");
+    expect(modal().attributes("data-open")).toBe("false");
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: ",",
+        code: "Comma",
+        metaKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await nextTick();
+    expect(modal().attributes("data-open")).toBe("true");
+
+    (wrapper.vm as any).showSettings = false;
+    await nextTick();
+    expect(modal().attributes("data-open")).toBe("false");
+
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: ",",
+        code: "Comma",
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await nextTick();
+    expect(modal().attributes("data-open")).toBe("true");
   });
 });

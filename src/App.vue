@@ -1472,7 +1472,7 @@ onMounted(() => {
           handleActivityToggle("cheatsheet");
           break;
         case "open_settings":
-          showSettings.value = true;
+          openSettingsModal();
           break;
         case "check_updates":
           updateNotificationRef.value?.openCheck(true);
@@ -1540,6 +1540,11 @@ onBeforeUnmount(() => {
   unlistenFns.length = 0;
 });
 
+function openSettingsModal() {
+  showSettings.value = true;
+  showHelpSystem.value = false;
+}
+
 function handleGlobalKeydown(e: KeyboardEvent) {
   if (e.defaultPrevented) return;
 
@@ -1554,7 +1559,20 @@ function handleGlobalKeydown(e: KeyboardEvent) {
     activeEl?.getAttribute("contenteditable") === "true" ||
     Boolean(activeEl?.closest(".cm-editor"));
 
-  if (isMod && (key === "1" || code === "Digit1") && !e.shiftKey && !e.altKey) {
+  if (
+    isMod &&
+    !e.shiftKey &&
+    !e.altKey &&
+    (e.key === "," || code === "Comma")
+  ) {
+    e.preventDefault();
+    openSettingsModal();
+  } else if (
+    isMod &&
+    (key === "1" || code === "Digit1") &&
+    !e.shiftKey &&
+    !e.altKey
+  ) {
     e.preventDefault();
     setWorkMode("markdown");
   } else if (
@@ -2773,25 +2791,32 @@ async function handleCopyHtml() {
     <!-- Toolbar -->
     <header class="flex-none flex items-center px-4 py-2 border-b border-app-border bg-app-bg-secondary select-none print:hidden relative z-30" data-tauri-drag-region>
       <!-- Auto-Save, Auto-Repair & Export Status -->
-      <div class="flex-1 text-center text-sm absolute left-0 right-0 pointer-events-none flex items-center justify-center" :class="saveStatus.textClass || 'text-app-text-secondary font-medium'">
-        <div class="pointer-events-auto inline-flex items-center gap-2">
-          <span class="inline-block rounded-full shadow-xs" :class="saveStatus.dotClass" :title="saveStatus.title"></span>
-          <span class="tracking-tight">{{ saveStatus.text }}</span>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="autoSaveEnabled"
-            aria-label="Toggle Auto-Save"
-            :title="autoSaveEnabled ? 'Auto-Save: On (Click to disable)' : 'Auto-Save: Off (Click to enable)'"
-            @click="toggleAutoSave"
-            class="relative inline-flex h-4 w-7 flex-none items-center rounded-full p-0.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60"
-            :class="autoSaveEnabled ? 'bg-amber-600 dark:bg-amber-500' : 'bg-app-border'"
-          >
-            <span
-              class="inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform"
-              :class="autoSaveEnabled ? 'translate-x-3' : 'translate-x-0'"
-            ></span>
-          </button>
+      <div class="flex-1 text-center text-sm absolute left-0 right-0 pointer-events-none flex items-center justify-center">
+        <div class="pointer-events-auto inline-flex items-center gap-3">
+          <div class="inline-flex items-center gap-1.5 text-app-text-secondary font-medium">
+            <button
+              id="header-autosave-switch"
+              type="button"
+              role="switch"
+              :aria-checked="autoSaveEnabled"
+              aria-label="Toggle Auto-Save"
+              :title="autoSaveEnabled ? 'Auto-Save: On (Click to disable)' : 'Auto-Save: Off (Click to enable)'"
+              @click="toggleAutoSave"
+              class="relative inline-flex h-4 w-7 flex-none items-center rounded-full p-0.5 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500/60"
+              :class="autoSaveEnabled ? 'bg-amber-600 dark:bg-amber-500' : 'bg-app-border'"
+            >
+              <span
+                class="inline-block h-3 w-3 rounded-full bg-white shadow-xs transition-transform"
+                :class="autoSaveEnabled ? 'translate-x-3' : 'translate-x-0'"
+              ></span>
+            </button>
+            <label for="header-autosave-switch" class="text-xs tracking-tight cursor-pointer">AutoSave</label>
+          </div>
+          <span class="h-3.5 w-px bg-app-border" aria-hidden="true"></span>
+          <div class="inline-flex items-center gap-2" :class="saveStatus.textClass || 'text-app-text-secondary font-medium'">
+            <span class="inline-block rounded-full shadow-xs" :class="saveStatus.dotClass" :title="saveStatus.title"></span>
+            <span class="tracking-tight">{{ saveStatus.text }}</span>
+          </div>
         </div>
       </div>
       

@@ -1143,6 +1143,10 @@ pub fn run() {
                     &MenuItem::with_id(app, "copy_html", "Copy HTML to Clipboard", true, None::<String>)?,
                     &PredefinedMenuItem::separator(app)?,
                     #[cfg(not(target_os = "macos"))]
+                    &MenuItem::with_id(app, "open_settings", "Settings...", true, Some("CmdOrCtrl+,"))?,
+                    #[cfg(not(target_os = "macos"))]
+                    &PredefinedMenuItem::separator(app)?,
+                    #[cfg(not(target_os = "macos"))]
                     &MenuItem::with_id(app, "quit_app", "Quit", true, Some("CmdOrCtrl+Q"))?,
                     #[cfg(target_os = "macos")]
                     &PredefinedMenuItem::close_window(app, Some("Close Window"))?,

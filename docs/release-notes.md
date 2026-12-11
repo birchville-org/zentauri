@@ -4,6 +4,14 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.1.3
+- **2-Column Settings Dialog (`Settings.vue`):** Redesigned Settings with sidebar section navigation, scroll-spy (`relative` scroll container), grouped cards, pill switches, live theme/font preview, and explicit Save/Cancel draft semantics.
+- **Global `⌘,` / `Ctrl+,` Settings Shortcut (`App.vue`, `src-tauri/src/lib.rs`, `helpContent.ts`):** Added global `Cmd+,` / `Ctrl+,` handling across editor focus states plus non-macOS `File > Settings...` native menu integration.
+- **Header AutoSave Switch & Label (`App.vue`):** Positioned the Auto-Save switch to the left of the save status indicator with a dedicated `AutoSave` label.
+- **Backlog Updates (`BACKLOG.md`):** Recorded roadmap proposals for Hindi-IAST / ISO 15919 support, Git integration, and core architecture hardening.
+
+---
+
 ### ZenTauri v2.1.2
 - **Header Auto-Save Toggle (`App.vue`, `Settings.vue`):** Added a compact on/off switch directly next to the centered Auto-Save status indicator, synchronized with `zentauri-settings` and the Settings modal.
 - **Always-Visible `+ Syntax ▾` Popover (`EditorRibbon.vue`):** Replaced the scrolling `<select>` dropdown with a fixed `+ Syntax ▾` trigger and searchable popover supporting keyboard navigation (`ArrowUp`/`ArrowDown` with `scrollIntoView`, `Enter`, `Escape`).
