@@ -640,6 +640,7 @@ const isHtmlCopied = ref(false);
 let pdfExportTimer: ReturnType<typeof setTimeout> | null = null;
 let htmlExportTimer: ReturnType<typeof setTimeout> | null = null;
 let htmlCopyTimer: ReturnType<typeof setTimeout> | null = null;
+let focusEditorTimer: ReturnType<typeof setTimeout> | null = null;
 const autoSaveEnabled = ref(true);
 const pdfPaper = ref<"a4" | "us-letter">("a4");
 const lineWrapping = ref(true);
@@ -1526,6 +1527,10 @@ onBeforeUnmount(() => {
   if (pdfExportTimer) clearTimeout(pdfExportTimer);
   if (htmlExportTimer) clearTimeout(htmlExportTimer);
   if (htmlCopyTimer) clearTimeout(htmlCopyTimer);
+  if (focusEditorTimer) {
+    clearTimeout(focusEditorTimer);
+    focusEditorTimer = null;
+  }
   window.removeEventListener("keydown", handleGlobalKeydown);
   window.removeEventListener("beforeunload", handleBeforeUnload);
   window.removeEventListener("dragover", handleWindowDragOver);
@@ -1875,8 +1880,10 @@ watch(markdownSource, (newVal) => {
 
 // Tab Management
 function focusEditor() {
+  if (focusEditorTimer) clearTimeout(focusEditorTimer);
   // Use setTimeout to ensure CodeMirror has completed its view.dispatch and DOM updates
-  setTimeout(() => {
+  focusEditorTimer = setTimeout(() => {
+    focusEditorTimer = null;
     // 1. Vue ref method (calls view.focus() on CodeMirror)
     if (editorRef.value && typeof editorRef.value.focus === "function") {
       editorRef.value.focus();
@@ -1884,6 +1891,7 @@ function focusEditor() {
     }
 
     // 2. Fallback: Direct DOM focus
+    if (typeof document === "undefined") return;
     const cmContent = document.querySelector(".cm-content") as HTMLElement;
     if (cmContent) {
       cmContent.focus();
@@ -1893,6 +1901,7 @@ function focusEditor() {
 
 function scrollToActiveTab() {
   nextTick(() => {
+    if (typeof document === "undefined") return;
     const activeEl = document.querySelector(".tab-item-active") as HTMLElement;
     if (activeEl && typeof activeEl.scrollIntoView === "function") {
       activeEl.scrollIntoView({
