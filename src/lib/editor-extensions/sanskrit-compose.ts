@@ -84,6 +84,110 @@ export const SANSKRIT_COMPOSE_MAP: Record<string, string> = {
 };
 
 /**
+ * Checks whether the cursor position is inside a Markdown/KaTeX/code construct
+ * where compose-key sequences must not trigger (footnotes `[^...]`, strikethrough `~~`,
+ * inline/block math `$...$`/`$$...$$`, and inline/fenced code).
+ */
+function shouldSuppressCompose(
+  view: EditorView,
+  from: number,
+  prevChar: string,
+): boolean {
+  const doc = view.state.doc;
+
+  // Prevent GFM strikethrough `~~...` from triggering `~a` / `~n` etc.
+  if (
+    prevChar === "~" &&
+    from >= 2 &&
+    doc.sliceString(from - 2, from - 1) === "~"
+  ) {
+    return true;
+  }
+
+  const line = doc.lineAt(from);
+  const lineBefore = line.text.slice(0, from - line.from);
+
+  // Prevent footnote label triggers like `[^note]` or `[^n]`
+  if (prevChar === "^" && /\[\^[^\]\n]*$/.test(lineBefore)) {
+    return true;
+  }
+
+  // Check fenced code blocks and display math blocks preceding this line
+  let inCodeFence = false;
+  let fenceChar = "";
+  let fenceLen = 0;
+  let inDisplayMath = false;
+
+  for (let ln = 1; ln < line.number; ln++) {
+    const text = doc.line(ln).text;
+    const fenceMatch = text.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const ch = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!inCodeFence) {
+        inCodeFence = true;
+        fenceChar = ch;
+        fenceLen = len;
+        continue;
+      }
+      if (
+        ch === fenceChar &&
+        len >= fenceLen &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(text)
+      ) {
+        inCodeFence = false;
+        continue;
+      }
+    }
+    if (!inCodeFence && /^\s*\$\$\s*$/.test(text)) {
+      inDisplayMath = !inDisplayMath;
+    }
+  }
+
+  if (inCodeFence || inDisplayMath) {
+    return true;
+  }
+
+  // Check unclosed inline code backticks before cursor
+  let backtickParity = false;
+  for (let i = 0; i < lineBefore.length; i++) {
+    if (lineBefore[i] === "\\" && i + 1 < lineBefore.length) {
+      i++;
+      continue;
+    }
+    if (lineBefore[i] === "`") {
+      backtickParity = !backtickParity;
+    }
+  }
+  if (backtickParity) {
+    return true;
+  }
+
+  // Check inline KaTeX math (`$...$` / `$$...$$`) before cursor
+  let singleDollarCount = 0;
+  let displayDollarParity = false;
+  for (let i = 0; i < lineBefore.length; i++) {
+    if (lineBefore[i] === "\\" && i + 1 < lineBefore.length) {
+      i++;
+      continue;
+    }
+    if (lineBefore[i] === "$") {
+      if (lineBefore[i + 1] === "$") {
+        displayDollarParity = !displayDollarParity;
+        i++;
+      } else {
+        singleDollarCount++;
+      }
+    }
+  }
+  if (displayDollarParity || singleDollarCount % 2 === 1) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * CodeMirror 6 inputHandler extension for Sanskrit Compose-Key shortcuts.
  */
 export function sanskritComposeExtension() {
@@ -98,6 +202,9 @@ export function sanskritComposeExtension() {
     const replacement = SANSKRIT_COMPOSE_MAP[key];
 
     if (replacement) {
+      if (shouldSuppressCompose(view, from, prevChar)) {
+        return false;
+      }
       view.dispatch({
         changes: { from: from - 1, to, insert: replacement },
         selection: { anchor: from - 1 + replacement.length },

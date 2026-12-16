@@ -131,4 +131,35 @@ describe("Sanskrit Compose Key Extension", () => {
     view.destroy();
     parent.remove();
   });
+
+  it("suppresses compose sequences inside footnotes, KaTeX math, strikethrough, and code", () => {
+    const scenarios: Array<{ doc: string; text: string }> = [
+      { doc: "Text [^", text: "n" }, // Footnote [^n]
+      { doc: "$x^", text: "n" }, // Inline math $x^n$
+      { doc: "$$\nx^", text: "n" }, // Display math block
+      { doc: "~~", text: "a" }, // GFM strikethrough ~~a~~
+      { doc: "`k.", text: "r" }, // Inline code `k.r`
+      { doc: "```ts\nx^", text: "n" }, // Fenced code block
+    ];
+
+    for (const { doc, text } of scenarios) {
+      const parent = document.createElement("div");
+      document.body.appendChild(parent);
+      const view = new EditorView({
+        state: EditorState.create({
+          doc,
+          extensions: [sanskritComposeExtension()],
+        }),
+        parent,
+      });
+
+      const handled = triggerInput(view, doc.length, doc.length, text);
+      expect(handled, `Expected suppression for '${doc}' + '${text}'`).toBe(
+        false,
+      );
+
+      view.destroy();
+      parent.remove();
+    }
+  });
 });

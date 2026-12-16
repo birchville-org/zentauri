@@ -42,8 +42,7 @@ where
         return transform(text);
     }
 
-    let bytes = text.as_bytes();
-    let len = bytes.len();
+    let len = text.len();
     let mut result = String::with_capacity(len);
     let mut i = 0;
 
@@ -81,6 +80,11 @@ where
                 i = j + 1;
                 continue;
             }
+
+            // Unclosed outer directive: preserve opening marker verbatim and keep scanning inside
+            result.push_str(p);
+            i = content_start;
+            continue;
         }
 
         // Scan forward until next potential directive start
@@ -223,8 +227,8 @@ fn nasalize_vowel(vowel: &str) -> String {
         "ai" => "aĩ".to_string(),
         "o" => "õ".to_string(),
         "au" => "aũ".to_string(),
-        "ô" => "ô\u{0303}".to_string(),
-        "ê" => "ê\u{0303}".to_string(),
+        "ô" => "ỗ".to_string(),
+        "ê" => "ễ".to_string(),
         other => format!("{other}\u{0303}"),
     }
 }
@@ -465,48 +469,40 @@ enum ReverseToken {
 }
 
 fn match_reverse_token(lower_slice: &str) -> Option<(ReverseToken, usize)> {
-    // 1. Nasal diphthongs & multi-char nasal vowels (check longest first)
+    // 1. Vowels (NFC-normalized longest match first; l̥/l̥̄ use ring-below to avoid clashing with ḷ/ḻ)
     const VOWEL_TABLE: &[(&str, &str, &str, Option<&str>)] = &[
         ("r\u{0325}\u{0304}", "ॠ", "ॄ", None),
         ("ṝ", "ॠ", "ॄ", None),
         ("a\u{0129}", "ऐ", "ै", Some("ं")),
-        ("ai\u{0303}", "ऐ", "ै", Some("ं")),
         ("a\u{0169}", "औ", "ौ", Some("ँ")),
-        ("au\u{0303}", "औ", "ौ", Some("ँ")),
         ("ā\u{0303}", "आ", "ा", Some("ँ")),
         ("ī\u{0303}", "ई", "ी", Some("ं")),
         ("ū\u{0303}", "ऊ", "ू", Some("ँ")),
-        ("a\u{0303}", "अ", "", Some("ँ")),
-        ("i\u{0303}", "इ", "ि", Some("ं")),
-        ("u\u{0303}", "उ", "ु", Some("ँ")),
-        ("e\u{0303}", "ए", "े", Some("ं")),
-        ("o\u{0303}", "ओ", "ो", Some("ं")),
-        ("ô\u{0303}", "ऑ", "ॉ", Some("ँ")),
-        ("ê\u{0303}", "ऍ", "ॅ", Some("ँ")),
         ("ã", "अ", "", Some("ँ")),
         ("ĩ", "इ", "ि", Some("ं")),
         ("ũ", "उ", "ु", Some("ँ")),
         ("ẽ", "ए", "े", Some("ं")),
         ("õ", "ओ", "ो", Some("ं")),
+        ("ỗ", "ऑ", "ॉ", Some("ँ")),
+        ("ễ", "ऍ", "ॅ", Some("ँ")),
         ("r\u{0325}", "ऋ", "ृ", None),
         ("l\u{0325}\u{0304}", "ॡ", "ॣ", None),
-        ("ḹ", "ॡ", "ॣ", None),
         ("l\u{0325}", "ऌ", "ॢ", None),
-        ("ḷ", "ऌ", "ॢ", None),
         ("ai", "ऐ", "ै", None),
         ("au", "औ", "ौ", None),
         ("a", "अ", "", None),
         ("ā", "आ", "ा", None),
         ("i", "इ", "ि", None),
         ("ī", "ई", "ी", None),
-        ("u", "उ", "उ_matra", None), // replaced immediately below
+        ("u", "उ", "ु", None),
+        ("ū", "ऊ", "ू", None),
+        ("e", "ए", "े", None),
+        ("o", "ओ", "ो", None),
+        ("ô", "ऑ", "ॉ", None),
+        ("ê", "ऍ", "ॅ", None),
     ];
 
-    // Check explicit sorted tables cleanly without sentinel tricks
     for &(pat, indep, matra, nasal) in VOWEL_TABLE {
-        if pat == "u" {
-            continue;
-        }
         if lower_slice.starts_with(pat) {
             return Some((
                 ReverseToken::Vowel {
@@ -519,31 +515,9 @@ fn match_reverse_token(lower_slice: &str) -> Option<(ReverseToken, usize)> {
         }
     }
 
-    const SINGLE_VOWELS: &[(&str, &str, &str)] = &[
-        ("u", "उ", "ु"),
-        ("ū", "ऊ", "ू"),
-        ("e", "ए", "े"),
-        ("o", "ओ", "ो"),
-        ("ô", "ऑ", "ॉ"),
-        ("ê", "ऍ", "ॅ"),
-    ];
-    for &(pat, indep, matra) in SINGLE_VOWELS {
-        if lower_slice.starts_with(pat) {
-            return Some((
-                ReverseToken::Vowel {
-                    indep,
-                    matra,
-                    nasal: None,
-                },
-                pat.len(),
-            ));
-        }
-    }
-
     // 2. Consonants (longest match first, Nuktas & aspirates before plain letters)
     const CONSONANTS: &[(&str, &str)] = &[
         ("ḵẖ", "ख़"),
-        ("k\u{0331}h\u{0331}", "ख़"),
         ("ṛh", "ढ़"),
         ("kh", "ख"),
         ("gh", "घ"),
@@ -561,6 +535,8 @@ fn match_reverse_token(lower_slice: &str) -> Option<(ReverseToken, usize)> {
         ("ṛ", "ड़"),
         ("f", "फ़"),
         ("ẏ", "य़"),
+        ("ḷ", "ळ"),
+        ("ḻ", "ऴ"),
         ("k", "क"),
         ("g", "ग"),
         ("ṅ", "ङ"),
@@ -783,5 +759,25 @@ mod tests {
             hindi_iast_to_devanagari(":sig[patnī] :mark[rām]"),
             ":sig[पत्नी] :mark[राम]"
         );
+        // Unclosed outer directive with closed inner directive must behave identically to JS
+        assert_eq!(
+            hindi_iast_to_devanagari(":sig[a :mark[b] c"),
+            ":sig[अ :mark[ब] च"
+        );
+    }
+
+    #[test]
+    fn test_loan_nasal_vowels_and_lateral_consistency() {
+        assert_eq!(devanagari_to_hindi_iast("कॉँ"), "kỗ");
+        assert_eq!(hindi_iast_to_devanagari("kỗ"), "कॉँ");
+        assert_eq!(devanagari_to_hindi_iast("ऑँ ऍँ"), "ỗ ễ");
+        assert_eq!(hindi_iast_to_devanagari("ỗ ễ"), "ऑँ ऍँ");
+
+        assert_eq!(devanagari_to_hindi_iast("ळ ऴ"), "ḷa ḻa");
+        assert_eq!(hindi_iast_to_devanagari("ḷa ḻa"), "ळ ऴ");
+        assert_eq!(devanagari_to_hindi_iast("काळ काऴ"), "kāḷ kāḻ");
+        assert_eq!(hindi_iast_to_devanagari("kāḷ kāḻ"), "काळ काऴ");
+        assert_eq!(devanagari_to_hindi_iast("ऌ ॡ"), "l̥ l̥̄");
+        assert_eq!(hindi_iast_to_devanagari("l̥ l̥̄"), "ऌ ॡ");
     }
 }

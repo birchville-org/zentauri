@@ -71,8 +71,9 @@ export function transformPreservingDirectives(
       result += `${prefix}${transform(inner)}]`;
       i = j;
     } else {
-      result += transform(text.slice(nextIdx, j));
-      i = j;
+      // Unclosed outer directive: preserve opening marker verbatim and keep scanning inside
+      result += prefix;
+      i = nextIdx + prefix.length;
     }
   }
 
@@ -229,9 +230,9 @@ function nasalizeVowel(vowel: string): string {
     case "au":
       return "aũ";
     case "ô":
-      return "ô\u0303";
+      return "ỗ";
     case "ê":
-      return "ê\u0303";
+      return "ễ";
     default:
       return `${vowel}\u0303`;
   }
@@ -502,29 +503,20 @@ const REVERSE_VOWEL_RULES: ReadonlyArray<
   ["r\u0325\u0304", "ॠ", "ॄ", null],
   ["ṝ", "ॠ", "ॄ", null],
   ["a\u0129", "ऐ", "ै", "ं"],
-  ["ai\u0303", "ऐ", "ै", "ं"],
   ["a\u0169", "औ", "ौ", "ँ"],
-  ["au\u0303", "औ", "ौ", "ँ"],
   ["ā\u0303", "आ", "ा", "ँ"],
   ["ī\u0303", "ई", "ी", "ं"],
   ["ū\u0303", "ऊ", "ू", "ँ"],
-  ["a\u0303", "अ", "", "ँ"],
-  ["i\u0303", "इ", "ि", "ं"],
-  ["u\u0303", "उ", "ु", "ँ"],
-  ["e\u0303", "ए", "े", "ं"],
-  ["o\u0303", "ओ", "ो", "ं"],
-  ["ô\u0303", "ऑ", "ॉ", "ँ"],
-  ["ê\u0303", "ऍ", "ॅ", "ँ"],
   ["ã", "अ", "", "ँ"],
   ["ĩ", "इ", "ि", "ं"],
   ["ũ", "उ", "ु", "ँ"],
   ["ẽ", "ए", "े", "ं"],
   ["õ", "ओ", "ो", "ं"],
+  ["ỗ", "ऑ", "ॉ", "ँ"],
+  ["ễ", "ऍ", "ॅ", "ँ"],
   ["r\u0325", "ऋ", "ृ", null],
   ["l\u0325\u0304", "ॡ", "ॣ", null],
-  ["ḹ", "ॡ", "ॣ", null],
   ["l\u0325", "ऌ", "ॢ", null],
-  ["ḷ", "ऌ", "ॢ", null],
   ["ai", "ऐ", "ै", null],
   ["au", "औ", "ौ", null],
   ["a", "अ", "", null],
@@ -543,7 +535,6 @@ const REVERSE_CONSONANT_RULES: ReadonlyArray<
   readonly [pat: string, deva: string]
 > = [
   ["ḵẖ", "ख़"],
-  ["k\u0331h\u0331", "ख़"],
   ["ṛh", "ढ़"],
   ["kh", "ख"],
   ["gh", "घ"],
@@ -561,6 +552,8 @@ const REVERSE_CONSONANT_RULES: ReadonlyArray<
   ["ṛ", "ड़"],
   ["f", "फ़"],
   ["ẏ", "य़"],
+  ["ḷ", "ळ"],
+  ["ḻ", "ऴ"],
   ["k", "क"],
   ["g", "ग"],
   ["ṅ", "ङ"],

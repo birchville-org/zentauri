@@ -99,6 +99,20 @@ describe("hindiTransliteration (Lehrbuch-Konvention)", () => {
     expect(hindiIastToDevanagari(":sig[patnī] :mark[rām]")).toBe(
       ":sig[पत्नी] :mark[राम]",
     );
+    expect(hindiIastToDevanagari(":sig[a :mark[b] c")).toBe(
+      ":sig[अ :mark[ब] च",
+    );
+
+    expect(devanagariToHindiIast("कॉँ")).toBe("kỗ");
+    expect(hindiIastToDevanagari("kỗ")).toBe("कॉँ");
+    expect(devanagariToHindiIast("ऑँ ऍँ")).toBe("ỗ ễ");
+    expect(hindiIastToDevanagari("ỗ ễ")).toBe("ऑँ ऍँ");
+    expect(devanagariToHindiIast("ळ ऴ")).toBe("ḷa ḻa");
+    expect(hindiIastToDevanagari("ḷa ḻa")).toBe("ळ ऴ");
+    expect(devanagariToHindiIast("काळ काऴ")).toBe("kāḷ kāḻ");
+    expect(hindiIastToDevanagari("kāḷ kāḻ")).toBe("काळ काऴ");
+    expect(devanagariToHindiIast("ऌ ॡ")).toBe("l̥ l̥̄");
+    expect(hindiIastToDevanagari("l̥ l̥̄")).toBe("ऌ ॡ");
 
     expect(await devanagariToIast("राम", "sa")).toBe("rāma");
     expect(await devanagariToIast("राम", "hi")).toBe("rām");
