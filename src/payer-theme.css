@@ -1486,3 +1486,16 @@ select.control-btn,
   margin: -16px -16px -8px;
   padding: 16px;
 }
+
+/* Language & Script-Scope Blocks (::: de, ::: sa, ::: hi, ::: iast) */
+.vp-doc .custom-block.lang-block,
+.vp-doc .lang-block,
+.custom-block.lang-block,
+.lang-block {
+  margin: 0.75rem 0;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  padding: 0 !important;
+  box-shadow: none !important;
+}

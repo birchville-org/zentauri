@@ -498,6 +498,22 @@ export function convertMarkdownToTypst(
         .replace("container_", "")
         .replace("_open", "")
         .replace("_close", "");
+      if (["de", "sa", "hi", "iast"].includes(name)) {
+        if (token.type.endsWith("_open")) {
+          let title = "";
+          const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const titleMatch = token.info
+            .trim()
+            .match(new RegExp(`^${escapedName}\\s*\\[([^\\]]+)\\]`, "i"));
+          if (titleMatch?.[1]?.trim()) {
+            title = `*${escapeTypst(titleMatch[1].trim())}*\n\n`;
+          }
+          typstCode += `#block(width: 100%, above: 0.75em, below: 0.75em)[\n${title}`;
+        } else {
+          typstCode += "]\n\n";
+        }
+        continue;
+      }
       if (token.type.endsWith("_open")) {
         // Container open
         let title = "";

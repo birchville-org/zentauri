@@ -75,6 +75,12 @@ describe("htmlExporter", () => {
       expect(html).toContain("Start");
       expect(html).toContain("Finish");
     });
+
+    it("includes neutral .lang-block reset CSS so language scope containers have no custom-block box padding", () => {
+      const html = generateStandaloneHtml("::: de\nDeutscher Absatz\n:::");
+      expect(html).toContain('class="lang-block lang-de custom-block"');
+      expect(html).toContain(".custom-block.lang-block");
+    });
   });
 
   describe("copyHtmlToClipboard", () => {

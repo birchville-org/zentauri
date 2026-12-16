@@ -218,4 +218,23 @@ describe("transformMarkdownForScriptMirror", () => {
     expect(lines[1]).toBe("# Zweiter Abschnitt auf Deutsch");
     expect(lines[2]).toBe("Deutscher Text nach Überschrift.");
   });
+
+  it("preserves generic inline directives, :br/:indent, markdown-it-attrs, and HTML entities", async () => {
+    const input = [
+      "## dharmaḥ {#dharma .note}",
+      "",
+      "| :custom1[rāmaḥ] :br :indent śāntiḥ&nbsp;&#160; |",
+      "| --- |",
+    ].join("\n");
+
+    const res = await transformMarkdownForScriptMirror(input, {
+      direction: "iast-to-deva",
+      scope: "document",
+    });
+
+    const lines = res.markdown.split("\n");
+    expect(lines[0]).toBe("## धर्मः {#dharma .note}");
+    expect(lines[2]).toBe("| :custom1[रामः] :br :indent शान्तिः&nbsp;&#160; |");
+    expect(lines[3]).toBe("| --- |");
+  });
 });

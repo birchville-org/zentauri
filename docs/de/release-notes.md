@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.2.0
+- **Schreibgeschützter Script-Spiegel (`Deva ⇄ IAST`) in Modus 1 (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Das Vorschau-Pane lässt sich zwischen gerendertem **HTML** und einem live mitlaufenden, scroll-synchronen **Deva ⇄ IAST**-Spiegel umschalten — inklusive Richtungserkennung (**Auto / Deva → IAST / IAST → Deva**), Mischtext-Steuerung (**Dokument** mit Ausschluss über `::: de ... :::` und `:de[...]` vs. **`《...》` / Blöcke** für `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), Schutz für Markdown-Syntax, generische Inline-Direktiven (`:name[...]`, `:br`, `:indent`), `markdown-it-attrs` sowie HTML-Entities und Kopierfunktion.
+- **Links/Rechts-Spaltentausch (`⇄`):** Tauscht Editor- und Vorschau-/Spiegel-Spalte in Modus 1 direkt über `PreviewPaneBar` inklusive korrekter Drag-Richtung des Teilers und persistierter Layout-Einstellung.
+- **Sprach- und Script-Scope-Container (`containers.ts`, `payer-theme.css`, `typstConverter.ts`):** Neutrale Blöcke `::: de`, `::: sa`, `::: hi` und `::: iast` einheitlich in Vorschau, Standalone-HTML-Export und Typst-PDF-Export.
+
+---
+
 ### ZenTauri v2.1.4
 - **Mehrzeilige & mehrabsätzige Devanāgarī-Doppelklammern (`markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** `《...》`- und `⟪...⟫`-Blöcke über mehrere Zeilen, Inline-Formatierungen und Absätze hinweg werden nun in Vorschau, HTML-Export, Typst-PDF-Export (inklusive konsistentem Aussen-Danda-Abstand) sowie im CodeMirror Live-Preview korrekt gerendert.
 - **Reine Devanāgarī-Aktivierung & Skript-Segmentierung (`devanagari.ts`):** Doppelklammern ohne Devanāgarī (z. B. `《rāmaḥ》`) bleiben inklusive Klammern als normaler Text erhalten; bei gemischten Inhalten werden ausschliesslich die Devanāgarī-Läufe mit `.sanskrit-dev` und Devanāgarī-Fonts ausgezeichnet.

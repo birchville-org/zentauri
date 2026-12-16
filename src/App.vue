@@ -711,7 +711,6 @@ const scriptMirrorScope = ref<ScriptMirrorScope>(
   ),
 );
 const scriptMirrorMarkdown = ref("");
-const scriptMirrorPlainText = ref("");
 const scriptMirrorResolvedDirection =
   ref<ScriptMirrorResolvedDirection>("deva-to-iast");
 const scriptMirrorCopied = ref(false);
@@ -732,7 +731,6 @@ async function refreshScriptMirror() {
     });
     if (reqId !== scriptMirrorRequestId) return;
     scriptMirrorMarkdown.value = res.markdown;
-    scriptMirrorPlainText.value = res.plainText;
     scriptMirrorResolvedDirection.value = res.resolvedDirection;
   } catch (err) {
     console.error("Failed to refresh script mirror:", err);
@@ -744,12 +742,16 @@ const debouncedRefreshScriptMirror = debounce(() => {
 }, 60);
 
 watch(markdownSource, () => {
+  scriptMirrorRequestId++;
   if (
     workMode.value === "markdown" &&
     showPreview.value &&
     previewPaneMode.value === "script"
   ) {
     debouncedRefreshScriptMirror();
+  } else {
+    debouncedRefreshScriptMirror.cancel();
+    scriptMirrorMarkdown.value = "";
   }
 });
 
@@ -760,8 +762,14 @@ watch(
     previewPaneMode,
     scriptMirrorDirection,
     scriptMirrorScope,
+    () => activeTab.value?.id,
   ],
-  () => {
+  (_next, prev) => {
+    const tabChanged = prev !== undefined && _next[5] !== prev[5];
+    if (tabChanged) {
+      scriptMirrorRequestId++;
+      scriptMirrorMarkdown.value = "";
+    }
     if (
       workMode.value === "markdown" &&
       showPreview.value &&
@@ -769,6 +777,10 @@ watch(
     ) {
       debouncedRefreshScriptMirror.cancel();
       void refreshScriptMirror();
+    } else {
+      scriptMirrorRequestId++;
+      debouncedRefreshScriptMirror.cancel();
+      scriptMirrorMarkdown.value = "";
     }
   },
   { immediate: true },
@@ -813,7 +825,7 @@ async function handleCopyScriptMirror() {
     return;
   }
   try {
-    await navigator.clipboard.writeText(scriptMirrorPlainText.value);
+    await navigator.clipboard.writeText(scriptMirrorMarkdown.value);
     scriptMirrorCopied.value = true;
     if (scriptMirrorCopiedTimer) clearTimeout(scriptMirrorCopiedTimer);
     scriptMirrorCopiedTimer = setTimeout(() => {

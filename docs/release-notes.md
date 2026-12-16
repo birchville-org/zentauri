@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.2.0
+- **Read-Only Script Mirror (`Deva ⇄ IAST`) in Mode 1 (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Switch the preview pane between rendered **HTML** and a live, scroll-synchronized **Deva ⇄ IAST** transliteration mirror with **Auto / Deva → IAST / IAST → Deva** direction detection, mixed-text scope filtering (**Document** excluding `::: de ... :::` and `:de[...]` vs. **`《...》` / Blocks** for `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), protection for Markdown syntax / generic inline directives (`:name[...]`, `:br`, `:indent`) / `markdown-it-attrs` / HTML entities, and clipboard copy.
+- **Left/Right Split-Pane Swap (`⇄`):** Swap editor and preview/mirror columns in Mode 1 via `PreviewPaneBar` with automatic divider drag-direction adjustment and persisted layout preferences.
+- **Language Scope Blocks (`containers.ts`, `payer-theme.css`, `typstConverter.ts`):** Added neutral `::: de`, `::: sa`, `::: hi`, and `::: iast` containers across Preview, Standalone HTML export, and Typst PDF output.
+
+---
+
 ### ZenTauri v2.1.4
 - **Multi-Line & Multi-Paragraph Devanāgarī Chevrons (`markdown.ts`, `typstConverter.ts`, `live-preview.ts`):** Softbreak-separated lines, inline bold/italic spans, and multi-paragraph `《...》` / `⟪...⟫` blocks now render reliably across Preview, Standalone HTML, Typst PDF export (with consistent outer danda spacing), and CodeMirror Live Preview.
 - **Devanāgarī-Only Activation & Script Splitting (`devanagari.ts`):** Chevrons without Devanāgarī (such as `《rāmaḥ》`) remain literal text including brackets; mixed-script blocks apply `.sanskrit-dev` and Devanāgarī font stacks exclusively to Devanāgarī runs.

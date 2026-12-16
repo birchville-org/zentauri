@@ -13,18 +13,51 @@ export interface ScriptMirrorOptions {
 
 export interface ScriptMirrorResult {
   markdown: string;
-  plainText: string;
   resolvedDirection: ScriptMirrorResolvedDirection;
   transliteratedSegments: number;
 }
 
 type ChevronState = "《" | "⟪" | null;
 
+interface PendingChunk {
+  cacheKey: string;
+  chunk: string;
+  dir: ScriptMirrorResolvedDirection;
+}
+
+type LinePart = string | PendingChunk;
+
 const DEVA_CHAR_RE = /[\u0900-\u097F\uA8E0-\uA8FF\u1CD0-\u1CFF]/g;
 const LATIN_CHAR_RE = /[A-Za-z\u00C0-\u024F\u1E00-\u1EFF]/g;
 const IAST_DIACRITIC_RE = /[āīūṛṝḷḹṅñṭḍṇśṣṃḥṁĀĪŪṚṜḶḸṄÑṬḌṆŚṢṂḤṀ]/g;
 
 const EXPLICIT_SCRIPT_CONTAINERS = new Set(["sa", "hi", "iast"]);
+
+// Bounded cross-run LRU cache so incremental edits reuse unchanged chunks without extra IPC roundtrips
+const SCRIPT_MIRROR_LRU_LIMIT = 2000;
+const scriptMirrorLruCache = new Map<string, string>();
+
+function getCachedChunk(key: string): string | undefined {
+  const hit = scriptMirrorLruCache.get(key);
+  if (hit !== undefined) {
+    scriptMirrorLruCache.delete(key);
+    scriptMirrorLruCache.set(key, hit);
+  }
+  return hit;
+}
+
+function setCachedChunk(key: string, value: string): void {
+  if (scriptMirrorLruCache.has(key)) {
+    scriptMirrorLruCache.delete(key);
+  }
+  scriptMirrorLruCache.set(key, value);
+  if (scriptMirrorLruCache.size > SCRIPT_MIRROR_LRU_LIMIT) {
+    const oldest = scriptMirrorLruCache.keys().next().value;
+    if (oldest !== undefined) {
+      scriptMirrorLruCache.delete(oldest);
+    }
+  }
+}
 
 /**
  * Counts characters matching a global regex without allocating an array.
@@ -152,7 +185,7 @@ function splitLinePrefix(line: string): { prefix: string; rest: string } {
     break;
   }
 
-  // Heading prefix (if not inside blockquote/list or even inside blockquote: > # Title)
+  // Heading prefix (also handles blockquoted headings like `> # Title`)
   const heading = line.slice(pos).match(/^\s*#{1,6}[ \t]+/);
   if (heading) {
     pos += heading[0].length;
@@ -164,33 +197,28 @@ function splitLinePrefix(line: string): { prefix: string; rest: string } {
   };
 }
 
-interface LineTransformContext {
+interface InlineScanContext {
   direction: ScriptMirrorResolvedDirection;
   scope: ScriptMirrorScope;
   inExplicitScriptBlock: boolean;
   inChevron: ChevronState;
   isTableRow: boolean;
-  convertChunk: (
-    chunk: string,
-    dir: ScriptMirrorResolvedDirection,
-  ) => Promise<string>;
+  queueChunk: (chunk: string, dir: ScriptMirrorResolvedDirection) => LinePart;
 }
 
 /**
- * Transforms an inline slice of Markdown while preserving directives, code, math, links,
- * HTML exclusions, formatting markers, and multi-line chevron boundaries.
+ * Synchronously collects inline Markdown parts and deferred transliteration chunks while
+ * preserving directives, attributes, entities, code, math, links, HTML exclusions,
+ * formatting markers, and multi-line chevron boundaries.
  */
-async function transformInlineSlice(
-  text: string,
-  ctx: LineTransformContext,
-): Promise<string> {
-  if (!text) return text;
+function collectInlineParts(text: string, ctx: InlineScanContext): LinePart[] {
+  if (!text) return [];
 
-  const out: string[] = [];
+  const out: LinePart[] = [];
   let plainStart = 0;
   let i = 0;
 
-  async function flushPlain(end: number) {
+  function flushPlain(end: number) {
     if (end <= plainStart) return;
     const raw = text.slice(plainStart, end);
     const shouldConvert =
@@ -207,7 +235,7 @@ async function transformInlineSlice(
       const runs = splitDevanagariRuns(raw);
       for (const run of runs) {
         if (run.isDevanagari) {
-          out.push(await ctx.convertChunk(run.text, "deva-to-iast"));
+          out.push(ctx.queueChunk(run.text, "deva-to-iast"));
         } else {
           out.push(run.text);
         }
@@ -215,7 +243,7 @@ async function transformInlineSlice(
       return;
     }
 
-    out.push(await ctx.convertChunk(raw, "iast-to-deva"));
+    out.push(ctx.queueChunk(raw, "iast-to-deva"));
   }
 
   while (i < text.length) {
@@ -223,41 +251,58 @@ async function transformInlineSlice(
 
     // 1. Escaped character (\*, \[, \$, etc.)
     if (ch === "\\" && i + 1 < text.length) {
-      await flushPlain(i);
+      flushPlain(i);
       out.push(text.slice(i, i + 2));
       i += 2;
       plainStart = i;
       continue;
     }
 
-    // 2. German inline exclusion directive :de[...] -> unwrap verbatim
-    if (text.startsWith(":de[", i)) {
-      const closeIdx = findMatchingBracket(text, i + 4);
-      if (closeIdx !== -1) {
-        await flushPlain(i);
-        out.push(text.slice(i + 4, closeIdx));
-        i = closeIdx + 1;
-        plainStart = i;
-        continue;
+    // 2. Inline directives from markdown-it-extensible (:de[...], :name[...], :br, :indent)
+    if (ch === ":") {
+      const slice = text.slice(i);
+      const prevChar = i > 0 ? text[i - 1] : "";
+      const validBoundary = i === 0 || !/[\w:-]/.test(prevChar);
+
+      if (validBoundary) {
+        if (/^:br(?![a-zA-Z_])/.test(slice)) {
+          flushPlain(i);
+          out.push(":br");
+          i += 3;
+          plainStart = i;
+          continue;
+        }
+        if (/^:indent(?!\w)/.test(slice)) {
+          flushPlain(i);
+          out.push(":indent");
+          i += 7;
+          plainStart = i;
+          continue;
+        }
+        const dirMatch = slice.match(/^:([a-zA-Z][a-zA-Z0-9_-]*)\[/);
+        if (dirMatch) {
+          const dirName = dirMatch[1];
+          const bracketStart = i + dirMatch[0].length;
+          const closeIdx = findMatchingBracket(text, bracketStart);
+          if (closeIdx !== -1) {
+            flushPlain(i);
+            const inner = text.slice(bracketStart, closeIdx);
+            if (dirName === "de") {
+              out.push(inner);
+            } else {
+              out.push(`:${dirName}[`);
+              out.push(...collectInlineParts(inner, ctx));
+              out.push("]");
+            }
+            i = closeIdx + 1;
+            plainStart = i;
+            continue;
+          }
+        }
       }
     }
 
-    // 3. :sig[...] and :mark[...] wrappers -> preserve wrapper, recursively transform body
-    if (text.startsWith(":sig[", i) || text.startsWith(":mark[", i)) {
-      const prefix = text.startsWith(":sig[", i) ? ":sig[" : ":mark[";
-      const closeIdx = findMatchingBracket(text, i + prefix.length);
-      if (closeIdx !== -1) {
-        await flushPlain(i);
-        const inner = text.slice(i + prefix.length, closeIdx);
-        const transformedInner = await transformInlineSlice(inner, ctx);
-        out.push(`${prefix}${transformedInner}]`);
-        i = closeIdx + 1;
-        plainStart = i;
-        continue;
-      }
-    }
-
-    // 4. Inline code span (`...` / ``...``)
+    // 3. Inline code span (`...` / ``...``)
     if (ch === "`") {
       let tickLen = 1;
       while (i + tickLen < text.length && text[i + tickLen] === "`") {
@@ -266,7 +311,7 @@ async function transformInlineSlice(
       const closeFence = "`".repeat(tickLen);
       const closeIdx = text.indexOf(closeFence, i + tickLen);
       if (closeIdx !== -1) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(text.slice(i, closeIdx + tickLen));
         i = closeIdx + tickLen;
         plainStart = i;
@@ -274,14 +319,14 @@ async function transformInlineSlice(
       }
     }
 
-    // 5. Inline / single-line display math ($...$ / $$...$$)
+    // 4. Inline / single-line display math ($...$ / $$...$$)
     if (ch === "$") {
       const slice = text.slice(i);
       const mathMatch = slice.match(
         /^(\$\$[^$\n]+?\$\$|\$[^\s$\n](?:[^$\n]*[^\s$\n])?\$)/,
       );
       if (mathMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(mathMatch[0]);
         i += mathMatch[0].length;
         plainStart = i;
@@ -289,14 +334,44 @@ async function transformInlineSlice(
       }
     }
 
-    // 6. HTML tags (plus full <span lang="de">...</span> exclusion element)
+    // 5. markdown-it-attrs blocks ({#id .cls key=val})
+    if (ch === "{") {
+      const attrsMatch = text
+        .slice(i)
+        .match(
+          /^\{(?:\s*(?:[#.][a-zA-Z0-9_-]+|[a-zA-Z0-9_-]+=(?:"[^"]*"|'[^']*'|[^\s}]+)))+\s*\}/,
+        );
+      if (attrsMatch) {
+        flushPlain(i);
+        out.push(attrsMatch[0]);
+        i += attrsMatch[0].length;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 6. HTML entities (&nbsp;, &#160;, &#xA0;)
+    if (ch === "&") {
+      const entityMatch = text
+        .slice(i)
+        .match(/^&(?:[a-zA-Z][a-zA-Z0-9]*|#\d+|#x[0-9a-fA-F]+);/);
+      if (entityMatch) {
+        flushPlain(i);
+        out.push(entityMatch[0]);
+        i += entityMatch[0].length;
+        plainStart = i;
+        continue;
+      }
+    }
+
+    // 7. HTML tags (plus full <span lang="de">...</span> exclusion element)
     if (ch === "<") {
       const slice = text.slice(i);
       const langDeEl = slice.match(
         /^<([a-zA-Z][a-zA-Z0-9-]*)\b[^>]*\blang=(?:"de"|'de')[^>]*>.*?<\/\1>/i,
       );
       if (langDeEl) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(langDeEl[0]);
         i += langDeEl[0].length;
         plainStart = i;
@@ -304,7 +379,7 @@ async function transformInlineSlice(
       }
       const tagMatch = slice.match(/^(?:<!--.*?-->|<\/?[a-zA-Z][^>\n]*>)/);
       if (tagMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(tagMatch[0]);
         i += tagMatch[0].length;
         plainStart = i;
@@ -312,13 +387,13 @@ async function transformInlineSlice(
       }
     }
 
-    // 7. Markdown image ![alt](url) -> keep verbatim
+    // 8. Markdown image ![alt](url) -> keep verbatim
     if (ch === "!" && text[i + 1] === "[") {
       const imgMatch = text
         .slice(i)
         .match(/^!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)/);
       if (imgMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(imgMatch[0]);
         i += imgMatch[0].length;
         plainStart = i;
@@ -326,11 +401,11 @@ async function transformInlineSlice(
       }
     }
 
-    // 8. Footnote reference [^id] -> keep verbatim
+    // 9. Footnote reference [^id] -> keep verbatim
     if (ch === "[" && text[i + 1] === "^") {
       const fnRefMatch = text.slice(i).match(/^\[\^[^\]\n]+\]/);
       if (fnRefMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(fnRefMatch[0]);
         i += fnRefMatch[0].length;
         plainStart = i;
@@ -338,13 +413,13 @@ async function transformInlineSlice(
       }
     }
 
-    // 9. Link target ](url) or ][ref] -> protect destination while link label stays convertible
+    // 10. Link target ](url) or ][ref] -> protect destination while link label stays convertible
     if (ch === "]") {
       const linkTargetMatch = text
         .slice(i)
         .match(/^\]\((?:[^()\n]|\([^()\n]*\))*\)|^\]\[[^\]\n]+\]/);
       if (linkTargetMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(linkTargetMatch[0]);
         i += linkTargetMatch[0].length;
         plainStart = i;
@@ -352,14 +427,14 @@ async function transformInlineSlice(
       }
     }
 
-    // 10. Raw http(s) URL -> keep verbatim
+    // 11. Raw http(s) URL -> keep verbatim
     if (
       (ch === "h" || ch === "H") &&
       /^https?:\/\/[^\s<>()]+/i.test(text.slice(i))
     ) {
       const urlMatch = text.slice(i).match(/^https?:\/\/[^\s<>()]+/i);
       if (urlMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(urlMatch[0]);
         i += urlMatch[0].length;
         plainStart = i;
@@ -367,11 +442,11 @@ async function transformInlineSlice(
       }
     }
 
-    // 11. Markdown emphasis / strikethrough markers
+    // 12. Markdown emphasis / strikethrough markers
     if (ch === "*" || ch === "_" || ch === "~") {
       const markerMatch = text.slice(i).match(/^(\*{1,3}|_{1,3}|~~)/);
       if (markerMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(markerMatch[0]);
         i += markerMatch[0].length;
         plainStart = i;
@@ -379,11 +454,11 @@ async function transformInlineSlice(
       }
     }
 
-    // 12. Table cell pipe separators on Markdown table rows (protect | from turning into danda ।)
+    // 13. Table cell pipe separators on Markdown table rows (protect | from turning into danda ।)
     if (ctx.isTableRow && ch === "|") {
       const pipeMatch = text.slice(i).match(/^\|+/);
       if (pipeMatch) {
-        await flushPlain(i);
+        flushPlain(i);
         out.push(pipeMatch[0]);
         i += pipeMatch[0].length;
         plainStart = i;
@@ -391,9 +466,9 @@ async function transformInlineSlice(
       }
     }
 
-    // 13. Citation chevrons 《...》 / ⟪...⟫ (track multi-line scope state)
+    // 14. Citation chevrons 《...》 / ⟪...⟫ (track multi-line scope state)
     if (ch === "《" || ch === "⟪" || ch === "》" || ch === "⟫") {
-      await flushPlain(i);
+      flushPlain(i);
       out.push(ch);
       if (ch === "《" || ch === "⟪") {
         if (ctx.inChevron === null) {
@@ -413,8 +488,8 @@ async function transformInlineSlice(
     i++;
   }
 
-  await flushPlain(text.length);
-  return out.join("");
+  flushPlain(text.length);
+  return out;
 }
 
 /**
@@ -433,20 +508,22 @@ export async function transformMarkdownForScriptMirror(
   if (!source) {
     return {
       markdown: "",
-      plainText: "",
       resolvedDirection,
       transliteratedSegments: 0,
     };
   }
 
   const lines = source.split("\n");
-  const chunkCache = new Map<string, Promise<string>>();
+  const missingChunks = new Map<
+    string,
+    { chunk: string; dir: ScriptMirrorResolvedDirection }
+  >();
   let transliteratedSegments = 0;
 
-  async function convertChunk(
+  function queueChunk(
     chunk: string,
     dir: ScriptMirrorResolvedDirection,
-  ): Promise<string> {
+  ): LinePart {
     if (!chunk) return chunk;
 
     const hasConvertible =
@@ -461,15 +538,15 @@ export async function transformMarkdownForScriptMirror(
     }
 
     const cacheKey = `${dir}:${chunk}`;
-    let pending = chunkCache.get(cacheKey);
-    if (!pending) {
-      pending =
-        dir === "deva-to-iast"
-          ? devanagariToIast(chunk)
-          : iastToDevanagari(chunk);
-      chunkCache.set(cacheKey, pending);
+    const cached = getCachedChunk(cacheKey);
+    if (cached !== undefined) {
+      return cached;
     }
-    return pending;
+
+    if (!missingChunks.has(cacheKey)) {
+      missingChunks.set(cacheKey, { chunk, dir });
+    }
+    return { cacheKey, chunk, dir };
   }
 
   let inFrontmatter = false;
@@ -480,7 +557,8 @@ export async function transformMarkdownForScriptMirror(
   const containerStack: string[] = [];
   let inChevron: ChevronState = null;
 
-  const outputLines: string[] = [];
+  // Phase 1: Collect line tokens synchronously
+  const linePartsList: LinePart[][] = [];
 
   for (let idx = 0; idx < lines.length; idx++) {
     const line = lines[idx];
@@ -488,14 +566,14 @@ export async function transformMarkdownForScriptMirror(
     // 1. YAML Frontmatter
     if (idx === 0 && /^\s*---\s*$/.test(line)) {
       inFrontmatter = true;
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
     if (inFrontmatter) {
       if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
         inFrontmatter = false;
       }
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
@@ -508,7 +586,7 @@ export async function transformMarkdownForScriptMirror(
         inCodeFence = true;
         codeFenceChar = char;
         codeFenceLen = len;
-        outputLines.push(line);
+        linePartsList.push([line]);
         continue;
       }
       if (
@@ -517,23 +595,23 @@ export async function transformMarkdownForScriptMirror(
         /^\s*(`{3,}|~{3,})\s*$/.test(line)
       ) {
         inCodeFence = false;
-        outputLines.push(line);
+        linePartsList.push([line]);
         continue;
       }
     }
     if (inCodeFence) {
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
     // 3. Display Math Blocks ($$ ... $$)
     if (/^\s*\$\$\s*$/.test(line)) {
       inMathBlock = !inMathBlock;
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
     if (inMathBlock) {
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
@@ -543,20 +621,20 @@ export async function transformMarkdownForScriptMirror(
         containerStack.pop();
       }
       inChevron = null;
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
     const containerOpenMatch = line.match(/^\s*:{3,}\s*([a-zA-Z0-9_-]+)/);
     if (containerOpenMatch) {
       containerStack.push(containerOpenMatch[1].toLowerCase());
       inChevron = null;
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
     // Excluded German block (::: de ... :::)
     if (containerStack.includes("de")) {
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
@@ -571,7 +649,7 @@ export async function transformMarkdownForScriptMirror(
       /^\s*\|?(?=[\s|:-]*-)[\s:-]+\|[\s|:-]*$/.test(line) ||
       /^\s*\[[^^\]]+\]:\s+\S.*$/.test(line)
     ) {
-      outputLines.push(line);
+      linePartsList.push([line]);
       continue;
     }
 
@@ -580,31 +658,60 @@ export async function transformMarkdownForScriptMirror(
     );
     const isTableRow = /^\s*\|/.test(line);
 
-    const ctx: LineTransformContext = {
+    const ctx: InlineScanContext = {
       direction: resolvedDirection,
       scope: options.scope,
       inExplicitScriptBlock,
       inChevron,
       isTableRow,
-      convertChunk,
+      queueChunk,
     };
 
     if (resolvedDirection === "iast-to-deva") {
       const { prefix, rest } = splitLinePrefix(line);
-      const transformedRest = await transformInlineSlice(rest, ctx);
+      const restParts = collectInlineParts(rest, ctx);
       inChevron = ctx.inChevron;
-      outputLines.push(prefix + transformedRest);
+      linePartsList.push(prefix ? [prefix, ...restParts] : restParts);
     } else {
-      const transformedLine = await transformInlineSlice(line, ctx);
+      const parts = collectInlineParts(line, ctx);
       inChevron = ctx.inChevron;
-      outputLines.push(transformedLine);
+      linePartsList.push(parts);
     }
   }
 
-  const markdown = outputLines.join("\n");
+  // Phase 2: Resolve all unique cache-miss chunks concurrently and cache results
+  if (missingChunks.size > 0) {
+    const resolvedEntries = await Promise.all(
+      Array.from(missingChunks.entries()).map(
+        async ([cacheKey, { chunk, dir }]) => {
+          const translated =
+            dir === "deva-to-iast"
+              ? await devanagariToIast(chunk)
+              : await iastToDevanagari(chunk);
+          return [cacheKey, translated] as const;
+        },
+      ),
+    );
+    for (const [cacheKey, translated] of resolvedEntries) {
+      setCachedChunk(cacheKey, translated);
+    }
+  }
+
+  // Phase 3: Reassemble lines synchronously preserving exact line count
+  const markdown = linePartsList
+    .map((parts) =>
+      parts
+        .map((part) =>
+          typeof part === "string"
+            ? part
+            : (scriptMirrorLruCache.get(part.cacheKey) ?? part.chunk),
+        )
+        .join(""),
+    )
+    .join("\n");
+
   return {
     markdown,
-    plainText: markdown,
     resolvedDirection,
     transliteratedSegments,
   };

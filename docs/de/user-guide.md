@@ -88,7 +88,7 @@ Dieses Handbuch ist in sechs methodische Hauptteile untergliedert. Aktive Funkti
 ### 1. Benutzeroberfläche & Navigation (Teil I)
 - **ActivityBar (Linke Randleiste):** Bietet schnellen Wechsel zwischen Explorer, Suche, Dokument-Outline (Überschriftenbaum in Modus 1), Cheatsheet und Einstellungen. Im Vergleichsmodus (Modus 3) werden die vier Export-/Druck-Buttons oberhalb des Zahnrads automatisch ausgeblendet.
 - **Menü-Komfortfunktionen (`Open Recent`, `Export Again`, `Always on Top`):** Zugriff auf bis zu 10 zuletzt geöffnete Dateien über `File > Open Recent`, erneutes Ausführen des letzten PDF- oder HTML-Exports für den aktiven Tab ohne Speicherdialog über `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`) sowie Fenster-Fixierung über `Window > Always on Top`.
-- **Split-Pane & flexibler Trenner:** Synchronisierte Ansicht mit CodeMirror 6 auf der linken Seite und der Live-Vorschau auf der rechten Seite. Die vertikale Trennlinie lässt sich per Drag & Drop stufenlos verschieben (Doppelklick setzt das Breitenverhältnis auf 50/50 zurück).
+- **Split-Pane & flexibler Trenner:** Synchronisierte Ansicht mit CodeMirror 6 und der Live-Vorschau (wahlweise **HTML** oder schreibgeschützter **Deva ⇄ IAST**-Script-Spiegel). Die vertikale Trennlinie lässt sich per Drag & Drop stufenlos verschieben (Doppelklick setzt das Breitenverhältnis auf 50/50 zurück), und **⇄** tauscht linke und rechte Spalte.
 - **Automatischer Zeilenumbruch (Soft-Wrap):** Der Text im Editor bricht standardmäßig dynamisch an der aktuellen Pane-Breite um. Dies kann in den Einstellungen (⚙️) nach Bedarf ein- oder ausgeschaltet werden.
 - **Dateibaum:** Inline-Umbenennen und Anlegen von Notizen ohne störende Modaldialoge (`Enter` bestätigt, `Escape` bricht ab).
 
@@ -105,6 +105,7 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = „Viṣṇ
 - `::: verse-box`: Eingerückter Kasten für Ślokas, Mantras und metrische Schemata.
 - `::: note-box`: Schiefergrauer Kasten für philologische Sachanmerkungen und Textzeugen.
 - `::: indent`, `::: center`, `::: media`, `::: no-header`: Strukturelle Layout-Blöcke.
+- `::: de`, `::: sa`, `::: hi`, `::: iast`: Sprach- und Script-Scope-Blöcke zur Mischtext-Steuerung im Script-Spiegel.
 - `::: info`, `::: tip`, `::: warning`, `::: danger`, `::: details`: Standard-VitePress-Container.
 - Abwärtskompatible Aliase: `grammar-box2` (sekundäre Schemata), `important` (`warning-box`), `literatur-box` (`note-box`), `compact` (`verse-box`).
 
@@ -115,9 +116,10 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = „Viṣṇ
   - `⌘B` / `Ctrl+B`: Fett formatieren (`**...**`).
   - `⌘I` / `Ctrl+I`: Kursiv formatieren (`*...*`).
 - **Devanāgarī-Brackets:** Text in CJK-Doppelklammern wie `《धर्मक्षेत्रे कुरुक्षेत्रे》` oder `⟪...⟫` wird automatisch im Devanāgarī-Font gerendert und farblich hervorgehoben.
-- **Bidirektionale Transliteration:**
+- **Bidirektionale Transliteration & Script-Spiegel (`Deva ⇄ IAST`):**
   - `⌥⌘D` (Option+Cmd+D): Markierten Text zwischen **IAST** (`kṛṣṇaḥ`) und **Devanāgarī** (`कृष्णः`) umschalten.
   - `⌥⌘H` (Option+Cmd+H): Markierten Text zwischen **Harvard-Kyoto** (`kRSNaH`) und **Devanāgarī** umschalten.
+  - **Script-Spiegel (`Deva ⇄ IAST`):** Schaltet das Vorschau-Pane in Modus 1 zwischen **HTML** und einer live abgeleiteten, schreibgeschützten Gegenansicht (**Auto / Deva → IAST / IAST → Deva**) um. Im Mischtext-Umschalter lässt sich zwischen **Dokument** (mit Ausschluss deutscher Passagen über `::: de ... :::` und `:de[...]`) und **`《...》` / Blöcke** (`《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`) wählen; zusätzlich stehen **Kopieren** und der Spaltentausch (**⇄**) bereit.
 - **Akademische Fußnoten & Definitionslisten:**
   - Standard-Fußnoten über `[^1]` im Text und `[^1]: Fußnotentext` am Dokumentenende.
   - Definitionslisten über `Term\n: Definition`.

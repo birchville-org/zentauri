@@ -137,5 +137,12 @@ describe("typstConverter math handling", () => {
       expect(convertMarkdownToTypst("《राम ||》")).toContain("राम ॥]");
       expect(convertMarkdownToTypst("《राम》|")).toContain("राम।]");
     });
+
+    it("renders language scope containers (de, sa, hi, iast) neutrally as Typst blocks without rect borders", () => {
+      const typst = convertMarkdownToTypst("::: de\nDeutscher Kommentar\n:::");
+      expect(typst).toContain("#block(");
+      expect(typst).toContain("Deutscher Kommentar");
+      expect(typst).not.toContain("#rect(");
+    });
   });
 });

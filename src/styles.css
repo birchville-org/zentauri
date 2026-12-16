@@ -693,16 +693,9 @@ mark.diff-addition {
   font-family: "STIX Two Text", "Gentium Plus", var(--bp-font-scholarly, serif);
 }
 
-.vp-doc .lang-block {
-  margin: 0.75rem 0;
-  background: transparent;
-  border: none;
-  padding: 0;
-}
-
 .vp-doc.script-mirror-deva .lang-block.lang-de,
 .vp-doc.script-mirror-iast .lang-block.lang-de {
-  border-left: 2px solid var(--app-border);
-  padding-left: 0.75rem;
+  border-left: 2px solid var(--app-border) !important;
+  padding-left: 0.75rem !important;
   color: var(--app-text-muted);
 }

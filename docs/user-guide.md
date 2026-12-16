@@ -88,7 +88,7 @@ This manual is organized into six comprehensive parts. Active features are immed
 ### 1. User Interface & File Tree (Part I)
 - **Activity Bar:** Quickly switch between File Explorer, Workspace Search, Document Outline (Mode 1 heading tree), Cheatsheet, and Settings. In Mode 3 (`pdf-qa`), the four document export/print buttons above Settings are automatically hidden.
 - **File Menu Enhancements (`Open Recent`, `Export Again`, `Always on Top`):** Access up to 10 recently opened files via `File > Open Recent`, repeat the active tab's last Typst PDF or HTML export without a save dialog via `File > Export Again` (`⌘⌥E` / `Ctrl+Alt+E`), and pin the window above other applications via `Window > Always on Top`.
-- **Split-Pane & Resizable Divider:** Synchronized live preview pairing CodeMirror 6 with the rendered HTML output. Drag the vertical divider to adjust pane widths (double-click resets to 50/50).
+- **Split-Pane & Resizable Divider:** Synchronized live preview pairing CodeMirror 6 with the rendered HTML output or the read-only **Deva ⇄ IAST Script Mirror**. Drag the vertical divider to adjust pane widths (double-click resets to 50/50) or click **⇄** in the preview pane bar to swap the left and right columns.
 - **Editor Line Wrapping (Soft-Wrap):** Editor text dynamically wraps to adapt to the pane width by default. Can be toggled on or off in Settings (⚙️).
 - **Inline Renaming:** Rename notes and folders inline in the tree without popups (`Enter` commits, `Escape` cancels).
 
@@ -105,6 +105,7 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = "Viṣṇu 
 - `::: verse-box`: Indented block for Ślokas, mantras, and metrical schemas.
 - `::: note-box`: Slate navy box for philological observations and citations.
 - `::: indent`, `::: center`, `::: media`, `::: no-header`: Structural layout blocks.
+- `::: de`, `::: sa`, `::: hi`, `::: iast`: Language & script-scope blocks for mixed-text control in the Script Mirror.
 - `::: info`, `::: tip`, `::: warning`, `::: danger`, `::: details`: Standard VitePress alerts.
 - Backward-compatibility aliases: `grammar-box2` (secondary paradigm), `important` (`warning-box`), `literatur-box` (`note-box`), `compact` (`verse-box`).
 
@@ -115,9 +116,10 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = "Viṣṇu 
   - `⌘B` / `Ctrl+B`: Format selection as bold (`**...**`).
   - `⌘I` / `Ctrl+I`: Format selection as italic (`*...*`).
 - **Devanāgarī CJK Brackets:** Any text enclosed in `《धर्मक्षेत्रे कुरुक्षेत्रे》` or `⟪...⟫` is highlighted and rendered in the Devanāgarī font stack.
-- **Bidirectional Transliteration:**
+- **Bidirectional Transliteration & Script Mirror (`Deva ⇄ IAST`):**
   - `⌥⌘D` (Option+Cmd+D): Toggle selection between **IAST** (`kṛṣṇaḥ`) and **Devanāgarī** (`कृष्णः`).
   - `⌥⌘H` (Option+Cmd+H): Toggle selection between **Harvard-Kyoto** (`kRSNaH`) and **Devanāgarī**.
+  - **Script Mirror Pane (`Deva ⇄ IAST`):** Switch the preview pane between **HTML** and **Deva ⇄ IAST** to inspect the live read-only transliteration of Sanskrit documents alongside the editor, choose **Auto / Deva → IAST / IAST → Deva**, toggle mixed-text scope between **Document** (excluding `::: de ... :::` and `:de[...]`) and **`《...》` / Blocks** (`《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), copy the converted Markdown, or swap panes left/right (`⇄`).
 - **Footnotes & Definition Lists:**
   - Standard footnotes using `[^1]` inline and `[^1]: Footnote body` at the bottom.
   - Lexical definition lists via `Term\n: Definition`.
