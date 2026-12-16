@@ -1,3 +1,15 @@
+# Release Notes — ZenTauri v2.2.0
+
+ZenTauri v2.2.0 is a minor release introducing a read-only **Deva ⇄ IAST Script Mirror** and **Left/Right Split-Pane Swap (`⇄`)** inside Mode 1 (Markdown Authoring), while preserving a single editable Markdown source of truth.
+
+## Highlights & Improvements (v2.2.0)
+
+* **Read-Only Script Mirror (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Added a compact preview pane toolbar switching between rendered **HTML** and a live, scroll-synchronized **Deva ⇄ IAST** transliteration view with automatic direction detection (**Auto / Deva → IAST / IAST → Deva**), mixed-text scoping (**Document** excluding `::: de ... :::` / `:de[...]` vs. **`《...》` / Blocks** for `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), protection for Markdown syntax, generic inline directives (`:name[...]`, `:br`, `:indent`), `markdown-it-attrs`, and HTML entities, cross-run LRU caching with parallel resolution, tab-switch invalidation, and clipboard copy.
+* **Left/Right Split-Pane Swap (`⇄`) (`App.vue`, `PreviewPaneBar.vue`):** Toggle column order between Editor and Preview/Script Mirror in Mode 1 with automatic divider drag-direction reversal and persisted layout state.
+* **Language & Script-Scope Containers (`containers.ts`, `payer-theme.css`, `typstConverter.ts`, `styles.css`):** Registered neutral `::: de`, `::: sa`, `::: hi`, and `::: iast` containers across Preview, Standalone HTML export, and Typst PDF output (`#block`), plus updated English and German user guides and release notes.
+
+---
+
 # Release Notes — ZenTauri v2.1.4
 
 ZenTauri v2.1.4 is a patch release enabling multi-line and multi-paragraph Devanāgarī chevron rendering (`《...》` / `⟪...⟫`) across preview, HTML export, Typst PDF export, and CodeMirror live preview while restricting chevron styling strictly to Devanāgarī script.
