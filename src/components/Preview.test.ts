@@ -169,4 +169,30 @@ describe("Preview Component - Link Handling", () => {
       expect(svg.classes()).toContain("pele");
     });
   });
+
+  describe("Script Mirror Class & Language Containers", () => {
+    it("applies optional mirrorClass to the preview document container", async () => {
+      const wrapper = mount(Preview, {
+        props: { source: "धर्मः", mirrorClass: "script-mirror-iast" },
+      });
+      await wrapper.vm.$nextTick();
+
+      const docEl = wrapper.find(".vp-doc");
+      expect(docEl.exists()).toBe(true);
+      expect(docEl.classes()).toContain("script-mirror-iast");
+    });
+
+    it("renders ::: de language block cleanly without box header", async () => {
+      const markdown = "::: de\nDeutscher Kommentar\n:::";
+      const wrapper = mount(Preview, {
+        props: { source: markdown },
+      });
+      await wrapper.vm.$nextTick();
+
+      const langBlock = wrapper.find(".lang-block.lang-de");
+      expect(langBlock.exists()).toBe(true);
+      expect(langBlock.text()).toContain("Deutscher Kommentar");
+      expect(wrapper.find(".md-box__title").exists()).toBe(false);
+    });
+  });
 });

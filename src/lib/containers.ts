@@ -50,6 +50,12 @@ export const BLOCK_CONTAINERS: ReadonlyArray<ContainerDefinition> = [
   { name: "warning", className: "warning" },
   { name: "danger", className: "danger" },
   { name: "details", className: "details" },
+
+  // ── Sprach- & Script-Scope-Container (Mischtext-Steuerung) ──
+  { name: "de", className: "lang-block lang-de" },
+  { name: "sa", className: "lang-block lang-sa" },
+  { name: "hi", className: "lang-block lang-hi" },
+  { name: "iast", className: "lang-block lang-iast" },
 ];
 
 export const REGISTERED_CONTAINER_NAMES: ReadonlySet<string> = new Set(

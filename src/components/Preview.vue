@@ -10,7 +10,10 @@ export interface ScrollInfo {
   fractionalLine: number;
 }
 
-const props = defineProps<{ source: string }>();
+const props = defineProps<{
+  source: string;
+  mirrorClass?: string;
+}>();
 
 const scrollContainer = ref<HTMLElement | null>(null);
 const container = ref<HTMLElement | null>(null);
@@ -423,6 +426,7 @@ onBeforeUnmount(() => {
     <div 
       ref="container" 
       class="vp-doc prose dark:prose-invert max-w-none p-4"
+      :class="props.mirrorClass"
       v-html="html"
     ></div>
   </div>

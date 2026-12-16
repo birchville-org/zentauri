@@ -15,6 +15,7 @@ import EditorRibbon from "./components/EditorRibbon.vue";
 import FileTree from "./components/FileTree.vue";
 import OutlinePanel from "./components/OutlinePanel.vue";
 import Preview from "./components/Preview.vue";
+import PreviewPaneBar from "./components/PreviewPaneBar.vue";
 import SearchPanel from "./components/SearchPanel.vue";
 import StatusBar from "./components/StatusBar.vue";
 import UpdateNotification from "./components/UpdateNotification.vue";
@@ -34,6 +35,13 @@ import {
   generateStandaloneHtml,
 } from "./lib/htmlExporter";
 import { renderMarkdown } from "./lib/markdown";
+import {
+  type PreviewPaneMode,
+  type ScriptMirrorDirection,
+  type ScriptMirrorResolvedDirection,
+  type ScriptMirrorScope,
+  transformMarkdownForScriptMirror,
+} from "./lib/scriptMirror";
 import type { SyntaxItem } from "./lib/syntax-cheatsheet";
 import { applyTheme, isDarkTheme } from "./lib/theme";
 import { convertMarkdownToTypst } from "./lib/typstConverter";
@@ -501,7 +509,9 @@ function startEditorSplitResize(e: MouseEvent) {
     if (!editorSplitContainerRef.value) return;
     const rect = editorSplitContainerRef.value.getBoundingClientRect();
     if (rect.width <= 0) return;
-    const offsetX = moveEvent.clientX - rect.left;
+    const offsetX = isPaneSwapped.value
+      ? rect.right - moveEvent.clientX
+      : moveEvent.clientX - rect.left;
     const percent = (offsetX / rect.width) * 100;
     const minPercent = Math.max(15, (200 / rect.width) * 100);
     const maxPercent = Math.min(85, ((rect.width - 200) / rect.width) * 100);
@@ -641,6 +651,179 @@ let pdfExportTimer: ReturnType<typeof setTimeout> | null = null;
 let htmlExportTimer: ReturnType<typeof setTimeout> | null = null;
 let htmlCopyTimer: ReturnType<typeof setTimeout> | null = null;
 let focusEditorTimer: ReturnType<typeof setTimeout> | null = null;
+let scriptMirrorCopiedTimer: ReturnType<typeof setTimeout> | null = null;
+let scriptMirrorRequestId = 0;
+
+function readStoredOption<T extends string>(
+  key: string,
+  allowed: readonly T[],
+  fallback: T,
+): T {
+  if (typeof window === "undefined" || typeof localStorage === "undefined") {
+    return fallback;
+  }
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved && allowed.includes(saved as T)) {
+      return saved as T;
+    }
+  } catch {}
+  return fallback;
+}
+
+function readStoredBoolean(key: string, fallback: boolean): boolean {
+  if (typeof window === "undefined" || typeof localStorage === "undefined") {
+    return fallback;
+  }
+  try {
+    const saved = localStorage.getItem(key);
+    if (saved === "true") return true;
+    if (saved === "false") return false;
+  } catch {}
+  return fallback;
+}
+
+function persistOption(key: string, value: string) {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
+}
+
+const previewPaneMode = ref<PreviewPaneMode>(
+  readStoredOption("zentauri-preview-pane-mode", ["html", "script"], "html"),
+);
+const isPaneSwapped = ref<boolean>(
+  readStoredBoolean("zentauri-split-swapped", false),
+);
+const scriptMirrorDirection = ref<ScriptMirrorDirection>(
+  readStoredOption(
+    "zentauri-script-mirror-direction",
+    ["auto", "deva-to-iast", "iast-to-deva"],
+    "auto",
+  ),
+);
+const scriptMirrorScope = ref<ScriptMirrorScope>(
+  readStoredOption(
+    "zentauri-script-mirror-scope",
+    ["document", "marked"],
+    "document",
+  ),
+);
+const scriptMirrorMarkdown = ref("");
+const scriptMirrorPlainText = ref("");
+const scriptMirrorResolvedDirection =
+  ref<ScriptMirrorResolvedDirection>("deva-to-iast");
+const scriptMirrorCopied = ref(false);
+
+async function refreshScriptMirror() {
+  if (
+    workMode.value !== "markdown" ||
+    !showPreview.value ||
+    previewPaneMode.value !== "script"
+  ) {
+    return;
+  }
+  const reqId = ++scriptMirrorRequestId;
+  try {
+    const res = await transformMarkdownForScriptMirror(markdownSource.value, {
+      direction: scriptMirrorDirection.value,
+      scope: scriptMirrorScope.value,
+    });
+    if (reqId !== scriptMirrorRequestId) return;
+    scriptMirrorMarkdown.value = res.markdown;
+    scriptMirrorPlainText.value = res.plainText;
+    scriptMirrorResolvedDirection.value = res.resolvedDirection;
+  } catch (err) {
+    console.error("Failed to refresh script mirror:", err);
+  }
+}
+
+const debouncedRefreshScriptMirror = debounce(() => {
+  void refreshScriptMirror();
+}, 60);
+
+watch(markdownSource, () => {
+  if (
+    workMode.value === "markdown" &&
+    showPreview.value &&
+    previewPaneMode.value === "script"
+  ) {
+    debouncedRefreshScriptMirror();
+  }
+});
+
+watch(
+  [
+    workMode,
+    showPreview,
+    previewPaneMode,
+    scriptMirrorDirection,
+    scriptMirrorScope,
+  ],
+  () => {
+    if (
+      workMode.value === "markdown" &&
+      showPreview.value &&
+      previewPaneMode.value === "script"
+    ) {
+      debouncedRefreshScriptMirror.cancel();
+      void refreshScriptMirror();
+    }
+  },
+  { immediate: true },
+);
+
+const effectivePreviewSource = computed(() =>
+  previewPaneMode.value === "script"
+    ? scriptMirrorMarkdown.value
+    : markdownSource.value,
+);
+
+const previewMirrorClass = computed(() =>
+  previewPaneMode.value !== "script"
+    ? ""
+    : scriptMirrorResolvedDirection.value === "iast-to-deva"
+      ? "script-mirror-deva"
+      : "script-mirror-iast",
+);
+
+function setPreviewPaneMode(mode: PreviewPaneMode) {
+  previewPaneMode.value = mode;
+  persistOption("zentauri-preview-pane-mode", mode);
+}
+
+function setScriptMirrorDirection(dir: ScriptMirrorDirection) {
+  scriptMirrorDirection.value = dir;
+  persistOption("zentauri-script-mirror-direction", dir);
+}
+
+function setScriptMirrorScope(scope: ScriptMirrorScope) {
+  scriptMirrorScope.value = scope;
+  persistOption("zentauri-script-mirror-scope", scope);
+}
+
+function togglePaneSwap() {
+  isPaneSwapped.value = !isPaneSwapped.value;
+  persistOption("zentauri-split-swapped", String(isPaneSwapped.value));
+}
+
+async function handleCopyScriptMirror() {
+  if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(scriptMirrorPlainText.value);
+    scriptMirrorCopied.value = true;
+    if (scriptMirrorCopiedTimer) clearTimeout(scriptMirrorCopiedTimer);
+    scriptMirrorCopiedTimer = setTimeout(() => {
+      scriptMirrorCopied.value = false;
+      scriptMirrorCopiedTimer = null;
+    }, 1800);
+  } catch (err) {
+    console.error("Failed to copy script mirror text:", err);
+  }
+}
 const autoSaveEnabled = ref(true);
 const pdfPaper = ref<"a4" | "us-letter">("a4");
 const lineWrapping = ref(true);
@@ -1530,6 +1713,11 @@ onBeforeUnmount(() => {
   if (focusEditorTimer) {
     clearTimeout(focusEditorTimer);
     focusEditorTimer = null;
+  }
+  debouncedRefreshScriptMirror.cancel();
+  if (scriptMirrorCopiedTimer) {
+    clearTimeout(scriptMirrorCopiedTimer);
+    scriptMirrorCopiedTimer = null;
   }
   window.removeEventListener("keydown", handleGlobalKeydown);
   window.removeEventListener("beforeunload", handleBeforeUnload);
@@ -3254,6 +3442,7 @@ async function handleCopyHtml() {
         <!-- Editor/Preview/QA Split Container -->
         <div
           ref="editorSplitContainerRef"
+          :class="{ 'flex-row-reverse': workMode === 'markdown' && showPreview && isPaneSwapped }"
           class="flex-1 flex overflow-hidden print:block print:overflow-visible print:h-auto relative"
         >
           <!-- Dual PDF QA Viewer Pane (Mode 3) -->
@@ -3278,7 +3467,7 @@ async function handleCopyHtml() {
           <template v-if="workMode === 'markdown'">
             <!-- Editor Pane (Center/Left) -->
             <div
-              :class="showPreview ? 'flex-none border-r border-app-border' : 'flex-1 border-r-0'"
+              :class="showPreview ? (isPaneSwapped ? 'flex-none border-l border-app-border' : 'flex-none border-r border-app-border') : 'flex-1 border-r-0'"
               :style="showPreview ? { width: `${editorSplitPercent}%` } : {}"
               class="h-full min-w-[200px] flex flex-col print:hidden"
             >
@@ -3320,20 +3509,36 @@ async function handleCopyHtml() {
               title="Drag to resize editor/preview split (Double-click for 50/50)"
             />
 
-            <!-- Preview Pane (Right) -->
+            <!-- Preview Pane (Right, or Left when swapped) -->
             <div
               v-show="showPreview"
               :class="{ 'pointer-events-none select-none': isResizingEditorSplit }"
-              class="flex-1 h-full bg-app-bg min-w-[200px] print:!block print:w-full print:h-auto print:overflow-visible print:bg-white"
+              class="flex-1 h-full flex flex-col bg-app-bg min-w-[200px] print:!block print:w-full print:h-auto print:overflow-visible print:bg-white"
             >
-              <Preview
-                ref="previewRef"
-                :source="markdownSource"
-                @scroll="onPreviewScroll"
-                @user-interaction="onPreviewUserInteraction"
-                @open-url="openExternalUrl"
-                @open-file="handlePreviewOpenFile"
+              <PreviewPaneBar
+                :mode="previewPaneMode"
+                :direction="scriptMirrorDirection"
+                :resolvedDirection="scriptMirrorResolvedDirection"
+                :scope="scriptMirrorScope"
+                :isSwapped="isPaneSwapped"
+                :copied="scriptMirrorCopied"
+                @update:mode="setPreviewPaneMode"
+                @update:direction="setScriptMirrorDirection"
+                @update:scope="setScriptMirrorScope"
+                @swap="togglePaneSwap"
+                @copy="handleCopyScriptMirror"
               />
+              <div class="flex-1 min-h-0 overflow-hidden print:h-auto print:overflow-visible">
+                <Preview
+                  ref="previewRef"
+                  :source="effectivePreviewSource"
+                  :mirrorClass="previewMirrorClass"
+                  @scroll="onPreviewScroll"
+                  @user-interaction="onPreviewUserInteraction"
+                  @open-url="openExternalUrl"
+                  @open-file="handlePreviewOpenFile"
+                />
+              </div>
             </div>
           </template>
         </div>

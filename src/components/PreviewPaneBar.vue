@@ -1,0 +1,228 @@
+<script setup lang="ts">
+import type {
+  PreviewPaneMode,
+  ScriptMirrorDirection,
+  ScriptMirrorResolvedDirection,
+  ScriptMirrorScope,
+} from "../lib/scriptMirror";
+
+const props = withDefaults(
+  defineProps<{
+    mode: PreviewPaneMode;
+    direction: ScriptMirrorDirection;
+    resolvedDirection: ScriptMirrorResolvedDirection;
+    scope: ScriptMirrorScope;
+    isSwapped: boolean;
+    copied?: boolean;
+  }>(),
+  {
+    copied: false,
+  },
+);
+
+const emit = defineEmits<{
+  (e: "update:mode", value: PreviewPaneMode): void;
+  (e: "update:direction", value: ScriptMirrorDirection): void;
+  (e: "update:scope", value: ScriptMirrorScope): void;
+  (e: "swap"): void;
+  (e: "copy"): void;
+}>();
+
+function onDirectionChange(event: Event) {
+  const value = (event.target as HTMLSelectElement)
+    .value as ScriptMirrorDirection;
+  emit("update:direction", value);
+}
+</script>
+
+<template>
+  <div
+    data-testid="preview-pane-bar"
+    class="flex-none flex flex-wrap items-center justify-between gap-2 px-2.5 py-1 border-b border-app-border bg-app-bg-secondary text-xs select-none print:hidden"
+  >
+    <!-- Left: Preview Mode Switcher (HTML | Deva ⇄ IAST) -->
+    <div
+      role="group"
+      aria-label="Vorschau-Modus"
+      class="inline-flex items-center bg-app-bg p-0.5 rounded-md border border-app-border shadow-xs"
+    >
+      <button
+        type="button"
+        data-testid="pane-mode-html"
+        @click="emit('update:mode', 'html')"
+        :aria-pressed="props.mode === 'html'"
+        class="h-6 px-2 rounded transition-colors cursor-pointer whitespace-nowrap"
+        :class="
+          props.mode === 'html'
+            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30'
+            : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+        "
+        title="Gerenderte HTML-Vorschau anzeigen"
+      >
+        HTML
+      </button>
+      <button
+        type="button"
+        data-testid="pane-mode-script"
+        @click="emit('update:mode', 'script')"
+        :aria-pressed="props.mode === 'script'"
+        class="h-6 px-2 rounded transition-colors cursor-pointer whitespace-nowrap"
+        :class="
+          props.mode === 'script'
+            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30'
+            : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+        "
+        title="Schreibgeschützten Script-Spiegel (Devanāgarī ⇄ IAST) anzeigen"
+      >
+        Deva ⇄ IAST
+      </button>
+    </div>
+
+    <!-- Middle: Direction & Mixed-Text Scope (visible in Script Mirror mode) -->
+    <div
+      v-if="props.mode === 'script'"
+      class="flex items-center gap-1.5 flex-wrap"
+    >
+      <select
+        data-testid="mirror-direction-select"
+        :value="props.direction"
+        @change="onDirectionChange"
+        aria-label="Transliterationsrichtung"
+        title="Transliterationsrichtung wählen"
+        class="h-6 px-1.5 rounded border border-app-border bg-app-bg text-app-text text-xs font-medium cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500/60"
+      >
+        <option value="auto">
+          {{
+            props.resolvedDirection === "deva-to-iast"
+              ? "Auto (Deva → IAST)"
+              : "Auto (IAST → Deva)"
+          }}
+        </option>
+        <option value="deva-to-iast">Deva → IAST</option>
+        <option value="iast-to-deva">IAST → Deva</option>
+      </select>
+
+      <div
+        role="group"
+        aria-label="Mischtext-Bereich"
+        class="inline-flex items-center bg-app-bg p-0.5 rounded-md border border-app-border"
+      >
+        <button
+          type="button"
+          data-testid="mirror-scope-document"
+          @click="emit('update:scope', 'document')"
+          :aria-pressed="props.scope === 'document'"
+          class="h-6 px-2 rounded transition-colors cursor-pointer whitespace-nowrap"
+          :class="
+            props.scope === 'document'
+              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold ring-1 ring-amber-500/30'
+              : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+          "
+          title="Ganzes Dokument spiegeln (deutsche Blöcke mit ::: de oder :de[...] ausschliessen)"
+        >
+          Dokument
+        </button>
+        <button
+          type="button"
+          data-testid="mirror-scope-marked"
+          @click="emit('update:scope', 'marked')"
+          :aria-pressed="props.scope === 'marked'"
+          class="h-6 px-2 rounded transition-colors cursor-pointer whitespace-nowrap"
+          :class="
+            props.scope === 'marked'
+              ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold ring-1 ring-amber-500/30'
+              : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+          "
+          title="Nur markierte Bereiche (《...》, ⟪...⟫, ::: sa / ::: hi / ::: iast) spiegeln"
+        >
+          《...》 / Blöcke
+        </button>
+      </div>
+    </div>
+
+    <!-- Right: Copy Action (Script mode) & Left/Right Pane Swap -->
+    <div class="flex items-center gap-1.5 ml-auto">
+      <button
+        v-if="props.mode === 'script'"
+        type="button"
+        data-testid="mirror-copy-btn"
+        @click="emit('copy')"
+        aria-label="Konvertierten Text kopieren"
+        title="Konvertierten Text in die Zwischenablage kopieren"
+        class="h-6 px-2 inline-flex items-center gap-1 rounded border transition-colors cursor-pointer whitespace-nowrap"
+        :class="
+          props.copied
+            ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold'
+            : 'border-app-border bg-app-bg text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+        "
+      >
+        <svg
+          v-if="props.copied"
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+        <svg
+          v-else
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+          <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+        </svg>
+        <span>{{ props.copied ? "Kopiert" : "Kopieren" }}</span>
+      </button>
+
+      <button
+        type="button"
+        data-testid="pane-swap-btn"
+        @click="emit('swap')"
+        :aria-pressed="props.isSwapped"
+        aria-label="Spalten links/rechts tauschen"
+        title="Spalten links/rechts tauschen"
+        class="h-6 px-2 inline-flex items-center gap-1 rounded border transition-colors cursor-pointer whitespace-nowrap"
+        :class="
+          props.isSwapped
+            ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30'
+            : 'border-app-border bg-app-bg text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'
+        "
+      >
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="12"
+          height="12"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="m16 3 4 4-4 4" />
+          <path d="M20 7H4" />
+          <path d="m8 21-4-4 4-4" />
+          <path d="M4 17h16" />
+        </svg>
+        <span>⇄</span>
+      </button>
+    </div>
+  </div>
+</template>

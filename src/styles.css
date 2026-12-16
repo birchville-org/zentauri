@@ -679,3 +679,30 @@ mark.diff-addition {
 .dark .diff-char-ins {
   background-color: rgba(52, 211, 153, 0.45);
 }
+
+/* ==========================================================================
+   Script Mirror (Devanagari <-> IAST) & Language Scope Blocks
+   ========================================================================== */
+.vp-doc.script-mirror-deva {
+  font-family: "Noto Serif Devanagari", "Kohinoor Devanagari", "Murty Sanskrit",
+    var(--bp-font-scholarly, serif);
+  line-height: 1.85;
+}
+
+.vp-doc.script-mirror-iast {
+  font-family: "STIX Two Text", "Gentium Plus", var(--bp-font-scholarly, serif);
+}
+
+.vp-doc .lang-block {
+  margin: 0.75rem 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.vp-doc.script-mirror-deva .lang-block.lang-de,
+.vp-doc.script-mirror-iast .lang-block.lang-de {
+  border-left: 2px solid var(--app-border);
+  padding-left: 0.75rem;
+  color: var(--app-text-muted);
+}
