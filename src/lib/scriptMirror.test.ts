@@ -237,4 +237,21 @@ describe("transformMarkdownForScriptMirror", () => {
     expect(lines[2]).toBe("| :custom1[रामः] :br :indent शान्तिः&nbsp;&#160; |");
     expect(lines[3]).toBe("| --- |");
   });
+
+  it("preserves :br even directly after word characters and does not drop chunks beyond 2000-entry LRU", async () => {
+    const lineRows = Array.from(
+      { length: 2100 },
+      (_, idx) => `dharmaḥ ${idx} x:br`,
+    ).join("\n");
+
+    const res = await transformMarkdownForScriptMirror(lineRows, {
+      direction: "iast-to-deva",
+      scope: "document",
+    });
+
+    const lines = res.markdown.split("\n");
+    expect(lines).toHaveLength(2100);
+    expect(lines[0]).toBe("धर्मः ० x:br");
+    expect(lines[2099]).toBe("धर्मः २०९९ x:br");
+  });
 });

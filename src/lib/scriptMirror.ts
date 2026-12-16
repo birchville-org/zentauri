@@ -14,7 +14,6 @@ export interface ScriptMirrorOptions {
 export interface ScriptMirrorResult {
   markdown: string;
   resolvedDirection: ScriptMirrorResolvedDirection;
-  transliteratedSegments: number;
 }
 
 type ChevronState = "《" | "⟪" | null;
@@ -258,20 +257,21 @@ function collectInlineParts(text: string, ctx: InlineScanContext): LinePart[] {
       continue;
     }
 
-    // 2. Inline directives from markdown-it-extensible (:de[...], :name[...], :br, :indent)
+    // 2. Inline directives from markdown-it-extensible (:br, :de[...], :name[...], :indent)
     if (ch === ":") {
       const slice = text.slice(i);
       const prevChar = i > 0 ? text[i - 1] : "";
-      const validBoundary = i === 0 || !/[\w:-]/.test(prevChar);
 
+      if (prevChar !== ":" && /^:br(?![a-zA-Z_])/.test(slice)) {
+        flushPlain(i);
+        out.push(":br");
+        i += 3;
+        plainStart = i;
+        continue;
+      }
+
+      const validBoundary = i === 0 || !/[\w:-]/.test(prevChar);
       if (validBoundary) {
-        if (/^:br(?![a-zA-Z_])/.test(slice)) {
-          flushPlain(i);
-          out.push(":br");
-          i += 3;
-          plainStart = i;
-          continue;
-        }
         if (/^:indent(?!\w)/.test(slice)) {
           flushPlain(i);
           out.push(":indent");
@@ -509,7 +509,6 @@ export async function transformMarkdownForScriptMirror(
     return {
       markdown: "",
       resolvedDirection,
-      transliteratedSegments: 0,
     };
   }
 
@@ -518,7 +517,6 @@ export async function transformMarkdownForScriptMirror(
     string,
     { chunk: string; dir: ScriptMirrorResolvedDirection }
   >();
-  let transliteratedSegments = 0;
 
   function queueChunk(
     chunk: string,
@@ -532,10 +530,6 @@ export async function transformMarkdownForScriptMirror(
         : /[\p{L}\p{M}|]/u.test(chunk);
 
     if (!hasConvertible) return chunk;
-
-    if (chunk.trim().length > 0) {
-      transliteratedSegments++;
-    }
 
     const cacheKey = `${dir}:${chunk}`;
     const cached = getCachedChunk(cacheKey);
@@ -679,7 +673,8 @@ export async function transformMarkdownForScriptMirror(
     }
   }
 
-  // Phase 2: Resolve all unique cache-miss chunks concurrently and cache results
+  // Phase 2: Resolve all unique cache-miss chunks concurrently and keep local map + LRU
+  const resolvedMap = new Map<string, string>();
   if (missingChunks.size > 0) {
     const resolvedEntries = await Promise.all(
       Array.from(missingChunks.entries()).map(
@@ -693,6 +688,7 @@ export async function transformMarkdownForScriptMirror(
       ),
     );
     for (const [cacheKey, translated] of resolvedEntries) {
+      resolvedMap.set(cacheKey, translated);
       setCachedChunk(cacheKey, translated);
     }
   }
@@ -704,7 +700,7 @@ export async function transformMarkdownForScriptMirror(
         .map((part) =>
           typeof part === "string"
             ? part
-            : (scriptMirrorLruCache.get(part.cacheKey) ?? part.chunk),
+            : (resolvedMap.get(part.cacheKey) ?? part.chunk),
         )
         .join(""),
     )
@@ -713,6 +709,5 @@ export async function transformMarkdownForScriptMirror(
   return {
     markdown,
     resolvedDirection,
-    transliteratedSegments,
   };
 }
