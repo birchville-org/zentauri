@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.3.0
+- **Hindi-Transliteration nach Lehrbuch-Konvention (`hindi_transliteration.rs`, `hindiTransliteration.ts`, `transliteration.ts`):** Bidirektionale Konvertierung Devanāgarī ⇄ Hindi-IAST mit 1:1-Parität zwischen Rust-Backend und Browser-JS-Fallback inklusive NFC/NFD-Nuktas (`क़/ख़/ग़/ज़/ड़/ढ़/फ़/य़`), Candrabindu- und Wortende-Anusvāra-Nasalvokalen (`hū̃`, `mẽ`, `haĩ`, `nahī̃`, `kỗ`), konsistentem `ळ`/`ऴ` vs. `l̥`/`l̥̄`, Ohala-Schwa-Tilgung und Schutz von `:sig[...]` / `:mark[...]`.
+- **Sprachprofil im Script-Spiegel (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Auswahl zwischen **Auto / Sanskrit / Hindi** in Modus 1 mit automatischer Erkennung über `lang: hi|sa` im Frontmatter, Block-Überschreibung per `::: hi` / `::: sa` und sprachgetrenntem Cache.
+- **Hindi Compose-Tastenkürzel (`sanskrit-compose.ts`):** Neue Kürzel für `ṅ` (`^n`), Nasalvokale (`~a`, `ā~`, `ī~`, `ū~`), Nuktas (`.g`, `.k`), `r̥` (`,r`) und Lehnvokale (`^o`, `^e`) mit Kontext-Guard gegen Fussnoten (`[^...]`), Strikethrough (`~~`), KaTeX-Math und Codebereiche.
+
+---
+
 ### ZenTauri v2.2.0
 - **Schreibgeschützter Script-Spiegel (`Deva ⇄ IAST`) in Modus 1 (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Das Vorschau-Pane lässt sich zwischen gerendertem **HTML** und einem live mitlaufenden, scroll-synchronen **Deva ⇄ IAST**-Spiegel umschalten — inklusive Richtungserkennung (**Auto / Deva → IAST / IAST → Deva**), Mischtext-Steuerung (**Dokument** mit Ausschluss über `::: de ... :::` und `:de[...]` vs. **`《...》` / Blöcke** für `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), Schutz für Markdown-Syntax, generische Inline-Direktiven (`:name[...]`, `:br`, `:indent`), `markdown-it-attrs` sowie HTML-Entities und Kopierfunktion.
 - **Links/Rechts-Spaltentausch (`⇄`):** Tauscht Editor- und Vorschau-/Spiegel-Spalte in Modus 1 direkt über `PreviewPaneBar` inklusive korrekter Drag-Richtung des Teilers und persistierter Layout-Einstellung.

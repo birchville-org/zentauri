@@ -1,3 +1,15 @@
+# Release Notes — ZenTauri v2.3.0
+
+ZenTauri v2.3.0 is a minor release adding deterministic **Hindi transliteration (Devanāgarī ⇄ Hindi-IAST, textbook convention)** in both the native Rust backend and the browser JS fallback, a **Sanskrit / Hindi language profile selector** in the Mode 1 Script Mirror, and **Hindi compose-key shortcuts** guarded against Markdown/KaTeX conflicts.
+
+## Highlights & Improvements (v2.3.0)
+
+* **Textbook Hindi Transliteration Engine (`hindi_transliteration.rs`, `hindiTransliteration.ts`, `transliteration.ts`):** Bidirectional Devanāgarī ⇄ Hindi-IAST conversion with full NFC/NFD Nukta normalization (`क़/ख़/ग़/ज़/ड़/ढ़/फ़/य़`), Candrabindu and word-final above-headline Anusvāra tilde nasalization (`hū̃`, `mẽ`, `haĩ`, `nahī̃`, `kỗ`, `ễ`), `ळ`/`ऴ` vs. vocalic `l̥`/`l̥̄` consistency, right-to-left Ohala schwa deletion (preserving monosyllables, consonant clusters, and final `y` after `i/u`), and `:sig[...]`/`:mark[...]` directive protection.
+* **Script Mirror Language Profile (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Added **Auto / Sanskrit / Hindi** selection with `lang: hi|sa` YAML frontmatter auto-detection, per-block `::: hi` / `::: sa` switching, and language-isolated LRU cache keys (`${lang}:${dir}:${chunk}`).
+* **Hindi Compose Keys (`sanskrit-compose.ts`):** Added shortcuts for velar nasal (`^n` → `ṅ`), tilde nasal vowels (`~a` → `ã`, `ā~` → `ā̃`, `ī~` → `ī̃`, `ū~` → `ū̃`), Nukta characters (`.g` → `ġ`, `.k` → `ḵ`), textbook vocalic r (`,r` → `r̥`), and loan vowels (`^o` → `ô`, `^e` → `ê`) with automatic suppression inside footnotes (`[^...]`), strikethrough (`~~`), KaTeX math (`$...$` / `$$...$$`), and inline/fenced code.
+
+---
+
 # Release Notes — ZenTauri v2.2.0
 
 ZenTauri v2.2.0 is a minor release introducing a read-only **Deva ⇄ IAST Script Mirror** and **Left/Right Split-Pane Swap (`⇄`)** inside Mode 1 (Markdown Authoring), while preserving a single editable Markdown source of truth.

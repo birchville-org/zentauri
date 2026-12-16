@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.3.0
+- **Textbook Hindi-IAST Engine (`hindi_transliteration.rs`, `hindiTransliteration.ts`, `transliteration.ts`):** Added deterministic Devanāgarī ⇄ Hindi-IAST transliteration with identical Rust and JS behavior covering Nuktas (`क़/ख़/ग़/ज़/ड़/ढ़/फ़/य़`), Candrabindu / above-headline tilde vowels (`hū̃`, `mẽ`, `haĩ`, `nahī̃`, `kỗ`), `ळ`/`ऴ` vs. `l̥`/`l̥̄` round-tripping, Ohala schwa deletion, and `:sig[...]`/`:mark[...]` wrapper safety.
+- **Script Mirror Language Profile (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Choose **Auto / Sanskrit / Hindi** in Mode 1 with `lang: hi|sa` frontmatter detection, per-block `::: hi` / `::: sa` overrides, and language-isolated caching.
+- **Hindi Compose Shortcuts (`sanskrit-compose.ts`):** Added compose sequences for `ṅ` (`^n`), nasal vowels (`~a`, `ā~`, `ī~`, `ū~`), Nuktas (`.g`, `.k`), vocalic `r̥` (`,r`), and loan vowels (`^o`, `^e`) with context guards for footnotes, strikethrough, KaTeX math, and code.
+
+---
+
 ### ZenTauri v2.2.0
 - **Read-Only Script Mirror (`Deva ⇄ IAST`) in Mode 1 (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Switch the preview pane between rendered **HTML** and a live, scroll-synchronized **Deva ⇄ IAST** transliteration mirror with **Auto / Deva → IAST / IAST → Deva** direction detection, mixed-text scope filtering (**Document** excluding `::: de ... :::` and `:de[...]` vs. **`《...》` / Blocks** for `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`), protection for Markdown syntax / generic inline directives (`:name[...]`, `:br`, `:indent`) / `markdown-it-attrs` / HTML entities, and clipboard copy.
 - **Left/Right Split-Pane Swap (`⇄`):** Swap editor and preview/mirror columns in Mode 1 via `PreviewPaneBar` with automatic divider drag-direction adjustment and persisted layout preferences.
