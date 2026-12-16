@@ -252,23 +252,22 @@ Bisher öffnen `.pdf`-Dateien in Zentauri gezielt im Dual-PDF-QA-Viewer (Modus 3
 
 ## 10. Hindi-IAST & ISO 15919 Unterstützung (Eingabe, Transliteration & Rendering)
 
-- **Status:** Backlog
-- **Komponenten:** `src/lib/editor-extensions/sanskrit-compose.ts`, `src/lib/transliteration.ts`, `src-tauri/src/lib.rs`, `src/lib/markdown.ts`, `src/lib/htmlExporter.ts`, `src/lib/typstConverter.ts`, `src/styles.css`, `src/components/Settings.vue`
+- **Status:** Stufe 1 (Compose-Keys) & Stufe 3 (Hindi-Transliteration Lehrbuch-Konvention im Rust-Backend, JS-Fallback und Script-Spiegel-Sprachprofil) umgesetzt; Stufe 2 (`lang="hi"`-Tagging & OpenType-`locl` / strenge ISO-15919-Option) weiterhin im Backlog
+- **Komponenten:** `src/lib/editor-extensions/sanskrit-compose.ts`, `src-tauri/src/hindi_transliteration.rs`, `src/lib/hindiTransliteration.ts`, `src/lib/transliteration.ts`, `src/lib/scriptMirror.ts`, `src/components/PreviewPaneBar.vue`, `src-tauri/src/lib.rs`, `src/lib/markdown.ts`, `src/lib/htmlExporter.ts`, `src/lib/typstConverter.ts`, `src/styles.css`, `src/components/Settings.vue`
 
 ### Hintergrund & Motivation
 Reines Tippen, Speichern (UTF-8 / NFC-Normalisierung in `src-tauri/src/lib.rs`) und die Anzeige von Devanāgarī-Fonts im Typst-Export sowie die Sprachkennung `hi` (`src/lib/language-detector.ts`) funktionieren bereits. Im Unterschied zu klassischem Sanskrit-IAST erfordert **Hindi-IAST / ISO 15919** jedoch zusätzliche Zeichen (Nukta-Konsonanten wie `क़, ख़, ग़, ज़, ड़, ढ़, फ़` und Nasalvokale / Candrabindu `ã, ā̃, ī̃, ū̃`), eine abweichende Schwa-Tilgung (z. B. `राम` -> `rām` statt `rāma`, `बोलना` -> `bolnā` statt `bolanā`) sowie ein korrektes `lang="hi"`-Tagging für OpenType-`locl`-Features und Barrierefreiheit.
 
-### Geplante Ausbaustufen:
-1. **Stufe 1 (Eingabe & Typografie – kleiner Aufwand):**
-   - **Compose-Keys erweitern (`sanskrit-compose.ts`):** Ergänzung um `ṅ`/`Ṅ`, Nasalvokale (`~a` => `ã` usw., kombinierende Tilde `U+0303` für `ā̃`/`ī̃`/`ū̃` bzw. `m̐`), Nukta-Zeichen (`ḵ`, `ġ`) sowie optionales Profil in `Settings.vue` zur Auflösung des Konflikts `ṛ` (Hindi-Flap `ड़`) vs. `r̥` (ISO 15919 Vokal `ऋ`).
-   - **Font-Fallbacks:** Ergänzung der Latein-Fontstacks in HTML-Export, Preview und Typst-Export (`Gentium Plus`, `Noto Serif`) mit vollständigem OpenType-GPOS-Mark-Positioning für sauber gestapelte Diakritika (`ā̃`, `ī̃`, `ū̃`, `r̥`).
-2. **Stufe 2 (Sprach-Tagging & Rendering):**
+### Umsetzungsstand & Ausbaustufen:
+1. **Stufe 1 (Eingabe & Typografie — Compose-Keys umgesetzt, Font-GPOS-Stacks/Settings-Profil offen):**
+   - **Compose-Keys erweitert (`sanskrit-compose.ts` — umgesetzt):** `^n`/`^N` => `ṅ`/`Ṅ`, Nasalvokale (`~a` => `ã` usw. und `ā~` => `ā̃`, `ī~` => `ī̃`, `ū~` => `ū̃`), Nukta-Zeichen (`.g` => `ġ`, `.k` => `ḵ`), `,r` => `r̥` sowie `^o`/`^e` => `ô`/`ê`.
+   - **Offen:** Optionale Settings-Profilauswahl in `Settings.vue` sowie ergänzte Latein-Fontstacks (`Gentium Plus`, `Noto Serif`) mit vollständigem OpenType-GPOS-Mark-Positioning.
+2. **Stufe 2 (Sprach-Tagging & Rendering — offen):**
    - **HTML- & Preview-Rendering (`src/lib/markdown.ts`, `src/lib/htmlExporter.ts`):** Sauberes `lang="hi"` bzw. `lang="hi-Latn"` für Hindi-Passagen (z. B. über Frontmatter `lang: hi` oder eigene Direktive `:hi[...]`), ohne das Read-Only-Plugin `markdown-it-extensible` (`《...》` mit festem `lang="sa"`) zu verändern.
    - **Typst PDF-Export (`src/lib/typstConverter.ts`):** Übergabe von `lang: "hi"` für Hindi-Abschnitte zur Aktivierung lokalisierter Devanāgarī-Ligaturen (`locl`).
-3. **Stufe 3 (Hindi-Transliteration `Hindi-IAST ⇄ Devanāgarī`):**
-   - **Eigener Hindi-Modus im Backend & Fallback (`src-tauri/src/lib.rs`, `src/lib/transliteration.ts`):** Separater Transliterationsmodus neben den bestehenden Sanskrit-Schemata (`IAST` / `HK`), damit klassische Sanskrit-Texte unverändert bleiben.
-   - **Regelwerk:** Vollständiges Nukta-Mapping (`U+093C`), Candrabindu-Unterscheidung (`ं` vs. `ँ`) sowie Hindi-Schwa-Tilgungsregeln (mindestens Wortende ohne Halant; optional mediale Schwa-Tilgung).
-   - **UI-Beschriftungen:** Sprachneutrale Anpassung der Labels in `Settings.vue` und `SynopticView` (die SQLite-Spalten `iast` und `devanagari` in `src-tauri/src/db.rs` sind bereits sprachneutral nutzbar).
+3. **Stufe 3 (Hindi-Transliteration `Hindi-IAST ⇄ Devanāgarī` — Lehrbuch-Konvention umgesetzt):**
+   - **Eigener Hindi-Modus im Backend & JS-Fallback (`src-tauri/src/hindi_transliteration.rs`, `src/lib/hindiTransliteration.ts`, `src/lib/transliteration.ts`, `src/lib/scriptMirror.ts`, `PreviewPaneBar.vue`):** Separater `hi`-Modus mit vollständigem Nukta-Mapping (`U+093C` / NFC), Candrabindu- vs. Anusvāra-Regeln (Wortende nach `े/ै/ो/ौ/ी` als Nasalvokal), wortfinaler sowie medialer Ohala-Schwa-Tilgung, Frontmatter-Erkennung (`lang: hi`/`sa`), Block-Umschaltung (`::: hi`/`::: sa`) und separatem `Auto | Sanskrit | Hindi`-Umschalter im Script-Spiegel.
+   - **Offen:** Optionaler strenger ISO-15919-Schalter (`ē`/`ō`, `m̐`) sowie sprachneutrale UI-Beschriftungen in `Settings.vue` und `SynopticView`.
 
 ---
 

@@ -47,6 +47,40 @@ export const SANSKRIT_COMPOSE_MAP: Record<string, string> = {
   "-Ṛ": "Ṝ",
   "-ḷ": "ḹ",
   "-Ḷ": "Ḹ",
+
+  // Velar nasal (Hindi / Sanskrit)
+  "^n": "ṅ",
+  "^N": "Ṅ",
+
+  // Hindi nasal vowels (Candrabindu / Tilde)
+  "~a": "ã",
+  "~A": "Ã",
+  "~i": "ĩ",
+  "~I": "Ĩ",
+  "~u": "ũ",
+  "~U": "Ũ",
+  "~e": "ẽ",
+  "~E": "Ẽ",
+  "~o": "õ",
+  "~O": "Õ",
+  "ā~": "ā\u0303",
+  "ī~": "ī\u0303",
+  "ū~": "ū\u0303",
+  "Ā~": "Ā\u0303",
+  "Ī~": "Ī\u0303",
+  "Ū~": "Ū\u0303",
+
+  // Hindi Nukta, textbook vocalic r, and loan vowels
+  ".g": "ġ",
+  ".G": "Ġ",
+  ".k": "ḵ",
+  ".K": "Ḵ",
+  ",r": "r\u0325",
+  ",R": "R\u0325",
+  "^o": "ô",
+  "^O": "Ô",
+  "^e": "ê",
+  "^E": "Ê",
 };
 
 /**

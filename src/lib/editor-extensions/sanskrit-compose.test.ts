@@ -107,4 +107,28 @@ describe("Sanskrit Compose Key Extension", () => {
     view.destroy();
     parent.remove();
   });
+
+  it("supports Hindi compose sequences (^n, ~a, ā~, .g, ,r) via inputHandler", () => {
+    expect(SANSKRIT_COMPOSE_MAP["^n"]).toBe("ṅ");
+    expect(SANSKRIT_COMPOSE_MAP["~a"]).toBe("ã");
+    expect(SANSKRIT_COMPOSE_MAP["ā~"]).toBe("ā\u0303");
+    expect(SANSKRIT_COMPOSE_MAP[".g"]).toBe("ġ");
+    expect(SANSKRIT_COMPOSE_MAP[",r"]).toBe("r\u0325");
+
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+
+    const state = EditorState.create({
+      doc: "hū",
+      extensions: [sanskritComposeExtension()],
+    });
+    const view = new EditorView({ state, parent });
+
+    const handled = triggerInput(view, 2, 2, "~");
+    expect(handled).toBe(true);
+    expect(view.state.doc.toString()).toBe("hū\u0303");
+
+    view.destroy();
+    parent.remove();
+  });
 });

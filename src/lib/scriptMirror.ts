@@ -1,19 +1,26 @@
 import { splitDevanagariRuns } from "./devanagari";
-import { devanagariToIast, iastToDevanagari } from "./transliteration";
+import {
+  type TransliterationLanguage,
+  devanagariToIast,
+  iastToDevanagari,
+} from "./transliteration";
 
 export type PreviewPaneMode = "html" | "script";
 export type ScriptMirrorDirection = "auto" | "deva-to-iast" | "iast-to-deva";
 export type ScriptMirrorResolvedDirection = "deva-to-iast" | "iast-to-deva";
 export type ScriptMirrorScope = "document" | "marked";
+export type ScriptMirrorLanguage = "auto" | TransliterationLanguage;
 
 export interface ScriptMirrorOptions {
   direction: ScriptMirrorDirection;
   scope: ScriptMirrorScope;
+  language?: ScriptMirrorLanguage;
 }
 
 export interface ScriptMirrorResult {
   markdown: string;
   resolvedDirection: ScriptMirrorResolvedDirection;
+  resolvedLanguage: TransliterationLanguage;
 }
 
 type ChevronState = "《" | "⟪" | null;
@@ -22,6 +29,7 @@ interface PendingChunk {
   cacheKey: string;
   chunk: string;
   dir: ScriptMirrorResolvedDirection;
+  lang: TransliterationLanguage;
 }
 
 type LinePart = string | PendingChunk;
@@ -132,6 +140,35 @@ export function detectScriptMirrorDirection(
   if (devaCount === 0) return "iast-to-deva";
   if (iastDiacriticCount === 0) return "deva-to-iast";
   return devaCount >= latinCount ? "deva-to-iast" : "iast-to-deva";
+}
+
+/**
+ * Detects the document transliteration language (`"hi"` or `"sa"`) from YAML frontmatter.
+ */
+export function detectDocumentLanguage(
+  source: string,
+): TransliterationLanguage {
+  if (!source) return "sa";
+  const lines = source.split("\n");
+  if (lines.length === 0 || !/^\s*---\s*$/.test(lines[0])) {
+    return "sa";
+  }
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
+      break;
+    }
+    const match = line.match(
+      /^\s*(?:lang|language)\s*:\s*["']?(hi|hindi|sa|sanskrit)["']?\s*$/i,
+    );
+    if (match) {
+      const val = match[1].toLowerCase();
+      return val === "hi" || val === "hindi" ? "hi" : "sa";
+    }
+  }
+
+  return "sa";
 }
 
 /**
@@ -505,18 +542,31 @@ export async function transformMarkdownForScriptMirror(
       ? detectScriptMirrorDirection(source)
       : options.direction;
 
+  const requestedLanguage = options.language ?? "sa";
+  const resolvedLanguage: TransliterationLanguage =
+    requestedLanguage === "auto"
+      ? detectDocumentLanguage(source)
+      : requestedLanguage;
+
   if (!source) {
     return {
       markdown: "",
       resolvedDirection,
+      resolvedLanguage,
     };
   }
 
   const lines = source.split("\n");
   const missingChunks = new Map<
     string,
-    { chunk: string; dir: ScriptMirrorResolvedDirection }
+    {
+      chunk: string;
+      dir: ScriptMirrorResolvedDirection;
+      lang: TransliterationLanguage;
+    }
   >();
+
+  let currentChunkLanguage: TransliterationLanguage = resolvedLanguage;
 
   function queueChunk(
     chunk: string,
@@ -531,16 +581,17 @@ export async function transformMarkdownForScriptMirror(
 
     if (!hasConvertible) return chunk;
 
-    const cacheKey = `${dir}:${chunk}`;
+    const lang = currentChunkLanguage;
+    const cacheKey = `${lang}:${dir}:${chunk}`;
     const cached = getCachedChunk(cacheKey);
     if (cached !== undefined) {
       return cached;
     }
 
     if (!missingChunks.has(cacheKey)) {
-      missingChunks.set(cacheKey, { chunk, dir });
+      missingChunks.set(cacheKey, { chunk, dir, lang });
     }
-    return { cacheKey, chunk, dir };
+    return { cacheKey, chunk, dir, lang };
   }
 
   let inFrontmatter = false;
@@ -650,6 +701,18 @@ export async function transformMarkdownForScriptMirror(
     const inExplicitScriptBlock = containerStack.some((name) =>
       EXPLICIT_SCRIPT_CONTAINERS.has(name),
     );
+    let activeLineLang: TransliterationLanguage = resolvedLanguage;
+    for (let k = containerStack.length - 1; k >= 0; k--) {
+      if (containerStack[k] === "hi") {
+        activeLineLang = "hi";
+        break;
+      }
+      if (containerStack[k] === "sa") {
+        activeLineLang = "sa";
+        break;
+      }
+    }
+    currentChunkLanguage = activeLineLang;
     const isTableRow = /^\s*\|/.test(line);
 
     const ctx: InlineScanContext = {
@@ -678,11 +741,11 @@ export async function transformMarkdownForScriptMirror(
   if (missingChunks.size > 0) {
     const resolvedEntries = await Promise.all(
       Array.from(missingChunks.entries()).map(
-        async ([cacheKey, { chunk, dir }]) => {
+        async ([cacheKey, { chunk, dir, lang }]) => {
           const translated =
             dir === "deva-to-iast"
-              ? await devanagariToIast(chunk)
-              : await iastToDevanagari(chunk);
+              ? await devanagariToIast(chunk, lang)
+              : await iastToDevanagari(chunk, lang);
           return [cacheKey, translated] as const;
         },
       ),
@@ -709,5 +772,6 @@ export async function transformMarkdownForScriptMirror(
   return {
     markdown,
     resolvedDirection,
+    resolvedLanguage,
   };
 }

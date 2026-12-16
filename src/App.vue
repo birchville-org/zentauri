@@ -38,12 +38,14 @@ import { renderMarkdown } from "./lib/markdown";
 import {
   type PreviewPaneMode,
   type ScriptMirrorDirection,
+  type ScriptMirrorLanguage,
   type ScriptMirrorResolvedDirection,
   type ScriptMirrorScope,
   transformMarkdownForScriptMirror,
 } from "./lib/scriptMirror";
 import type { SyntaxItem } from "./lib/syntax-cheatsheet";
 import { applyTheme, isDarkTheme } from "./lib/theme";
+import type { TransliterationLanguage } from "./lib/transliteration";
 import { convertMarkdownToTypst } from "./lib/typstConverter";
 import type { WorkMode } from "./types/workMode";
 
@@ -710,9 +712,17 @@ const scriptMirrorScope = ref<ScriptMirrorScope>(
     "document",
   ),
 );
+const scriptMirrorLanguage = ref<ScriptMirrorLanguage>(
+  readStoredOption(
+    "zentauri-script-mirror-language",
+    ["auto", "sa", "hi"],
+    "auto",
+  ),
+);
 const scriptMirrorMarkdown = ref("");
 const scriptMirrorResolvedDirection =
   ref<ScriptMirrorResolvedDirection>("deva-to-iast");
+const scriptMirrorResolvedLanguage = ref<TransliterationLanguage>("sa");
 const scriptMirrorCopied = ref(false);
 
 async function refreshScriptMirror() {
@@ -728,10 +738,12 @@ async function refreshScriptMirror() {
     const res = await transformMarkdownForScriptMirror(markdownSource.value, {
       direction: scriptMirrorDirection.value,
       scope: scriptMirrorScope.value,
+      language: scriptMirrorLanguage.value,
     });
     if (reqId !== scriptMirrorRequestId) return;
     scriptMirrorMarkdown.value = res.markdown;
     scriptMirrorResolvedDirection.value = res.resolvedDirection;
+    scriptMirrorResolvedLanguage.value = res.resolvedLanguage;
   } catch (err) {
     console.error("Failed to refresh script mirror:", err);
   }
@@ -761,11 +773,12 @@ watch(
     showPreview,
     previewPaneMode,
     scriptMirrorDirection,
+    scriptMirrorLanguage,
     scriptMirrorScope,
     () => activeTab.value?.id,
   ],
   (_next, prev) => {
-    const tabChanged = prev !== undefined && _next[5] !== prev[5];
+    const tabChanged = prev !== undefined && _next[6] !== prev[6];
     if (tabChanged) {
       scriptMirrorRequestId++;
       scriptMirrorMarkdown.value = "";
@@ -808,6 +821,11 @@ function setPreviewPaneMode(mode: PreviewPaneMode) {
 function setScriptMirrorDirection(dir: ScriptMirrorDirection) {
   scriptMirrorDirection.value = dir;
   persistOption("zentauri-script-mirror-direction", dir);
+}
+
+function setScriptMirrorLanguage(lang: ScriptMirrorLanguage) {
+  scriptMirrorLanguage.value = lang;
+  persistOption("zentauri-script-mirror-language", lang);
 }
 
 function setScriptMirrorScope(scope: ScriptMirrorScope) {
@@ -3531,11 +3549,14 @@ async function handleCopyHtml() {
                 :mode="previewPaneMode"
                 :direction="scriptMirrorDirection"
                 :resolvedDirection="scriptMirrorResolvedDirection"
+                :language="scriptMirrorLanguage"
+                :resolvedLanguage="scriptMirrorResolvedLanguage"
                 :scope="scriptMirrorScope"
                 :isSwapped="isPaneSwapped"
                 :copied="scriptMirrorCopied"
                 @update:mode="setPreviewPaneMode"
                 @update:direction="setScriptMirrorDirection"
+                @update:language="setScriptMirrorLanguage"
                 @update:scope="setScriptMirrorScope"
                 @swap="togglePaneSwap"
                 @copy="handleCopyScriptMirror"

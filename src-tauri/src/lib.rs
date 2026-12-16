@@ -1,4 +1,5 @@
 pub mod db;
+pub mod hindi_transliteration;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct FileItemNode {
@@ -931,7 +932,45 @@ pub fn transliterate_sanskrit_impl(text: &str, from_name: &str, to_name: &str) -
     result
 }
 
+pub fn transliterate_with_lang_impl(
+    text: &str,
+    from_name: &str,
+    to_name: &str,
+    language: Option<&str>,
+) -> String {
+    let is_hindi = language
+        .map(|l| {
+            let norm = l.trim().to_ascii_lowercase();
+            norm == "hi" || norm == "hindi"
+        })
+        .unwrap_or(false);
+
+    if is_hindi && !text.is_empty() {
+        let from_norm = from_name.trim().to_ascii_lowercase();
+        let to_norm = to_name.trim().to_ascii_lowercase();
+        let from_deva = from_norm == "devanagari" || from_norm == "deva";
+        let to_deva = to_norm == "devanagari" || to_norm == "deva";
+
+        if from_deva && to_norm == "iast" {
+            return hindi_transliteration::devanagari_to_hindi_iast(text);
+        }
+        if from_norm == "iast" && to_deva {
+            return hindi_transliteration::hindi_iast_to_devanagari(text);
+        }
+    }
+
+    transliterate_sanskrit_impl(text, from_name, to_name)
+}
+
 pub fn toggle_transliteration_impl(text: &str, scheme: &str) -> String {
+    toggle_transliteration_with_lang_impl(text, scheme, None)
+}
+
+pub fn toggle_transliteration_with_lang_impl(
+    text: &str,
+    scheme: &str,
+    language: Option<&str>,
+) -> String {
     let target = if scheme.eq_ignore_ascii_case("hk") {
         "hk"
     } else {
@@ -939,20 +978,29 @@ pub fn toggle_transliteration_impl(text: &str, scheme: &str) -> String {
     };
 
     if contains_devanagari_chars(text) {
-        transliterate_sanskrit_impl(text, "devanagari", target)
+        transliterate_with_lang_impl(text, "devanagari", target, language)
     } else {
-        transliterate_sanskrit_impl(text, target, "devanagari")
+        transliterate_with_lang_impl(text, target, "devanagari", language)
     }
 }
 
 #[tauri::command]
-fn transliterate_sanskrit(text: String, from: String, to: String) -> String {
-    transliterate_sanskrit_impl(&text, &from, &to)
+fn transliterate_sanskrit(
+    text: String,
+    from: String,
+    to: String,
+    language: Option<String>,
+) -> String {
+    transliterate_with_lang_impl(&text, &from, &to, language.as_deref())
 }
 
 #[tauri::command]
-fn toggle_transliteration_scheme(text: String, scheme: String) -> String {
-    toggle_transliteration_impl(&text, &scheme)
+fn toggle_transliteration_scheme(
+    text: String,
+    scheme: String,
+    language: Option<String>,
+) -> String {
+    toggle_transliteration_with_lang_impl(&text, &scheme, language.as_deref())
 }
 
 #[tauri::command]

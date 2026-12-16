@@ -33,17 +33,25 @@ describe("PreviewPaneBar", () => {
     expect(wrapper.emitted("update:mode")?.[0]).toEqual(["script"]);
   });
 
-  it("shows direction, scope, and copy controls in script mode and reflects resolved Auto direction", async () => {
+  it("shows direction, language, scope, and copy controls in script mode and reflects resolved Auto values", async () => {
     const wrapper = mount(PreviewPaneBar, {
       props: {
         mode: "script",
         direction: "auto",
         resolvedDirection: "iast-to-deva",
+        language: "auto",
+        resolvedLanguage: "hi",
         scope: "document",
         isSwapped: true,
         copied: true,
       },
     });
+
+    const langSelect = wrapper.find('[data-testid="mirror-language-select"]');
+    expect(langSelect.exists()).toBe(true);
+    expect(langSelect.find('option[value="auto"]').text()).toBe("Auto (Hindi)");
+    await langSelect.setValue("sa");
+    expect(wrapper.emitted("update:language")?.[0]).toEqual(["sa"]);
 
     const select = wrapper.find('[data-testid="mirror-direction-select"]');
     expect(select.exists()).toBe(true);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  detectDocumentLanguage,
   detectScriptMirrorDirection,
   transformMarkdownForScriptMirror,
 } from "./scriptMirror";
@@ -253,5 +254,40 @@ describe("transformMarkdownForScriptMirror", () => {
     expect(lines).toHaveLength(2100);
     expect(lines[0]).toBe("धर्मः ० x:br");
     expect(lines[2099]).toBe("धर्मः २०९९ x:br");
+  });
+
+  it("detects language from frontmatter and switches rulesets cleanly per block without cache leakage", async () => {
+    expect(detectDocumentLanguage("---\nlang: hi\n---\n\nराम")).toBe("hi");
+    expect(detectDocumentLanguage("---\nlanguage: sanskrit\n---\n\nराम")).toBe(
+      "sa",
+    );
+
+    const hindiDoc = ["---", "lang: hi", "---", "", "यह आभा बसु है।"].join("\n");
+    const hiRes = await transformMarkdownForScriptMirror(hindiDoc, {
+      direction: "auto",
+      scope: "document",
+      language: "auto",
+    });
+    expect(hiRes.resolvedLanguage).toBe("hi");
+    expect(hiRes.markdown.split("\n")[4]).toBe("yah ābhā basu hai|");
+
+    // Same word in explicit ::: hi vs ::: sa blocks must use distinct rulesets and cache keys
+    const mixedLangDoc = [
+      "::: sa",
+      "राम",
+      ":::",
+      "",
+      "::: hi",
+      "राम",
+      ":::",
+    ].join("\n");
+    const mixedRes = await transformMarkdownForScriptMirror(mixedLangDoc, {
+      direction: "deva-to-iast",
+      scope: "document",
+      language: "sa",
+    });
+    const mixedLines = mixedRes.markdown.split("\n");
+    expect(mixedLines[1]).toBe("rāma");
+    expect(mixedLines[5]).toBe("rām");
   });
 });

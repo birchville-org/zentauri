@@ -1,4 +1,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import {
+  devanagariToHindiIast,
+  hindiIastToDevanagari,
+  transformPreservingDirectives,
+} from "./hindiTransliteration";
 
 let sanscriptInstance: any = null;
 
@@ -14,6 +19,11 @@ async function getSanscript() {
  * Supported transliteration schemes for bidirectional conversion with Devanagari.
  */
 export type TransliterationScheme = "iast" | "hk";
+
+/**
+ * Supported philological transliteration language rulesets.
+ */
+export type TransliterationLanguage = "sa" | "hi";
 
 /**
  * Checks if the string contains Devanagari characters.
@@ -37,78 +47,26 @@ function isTauriAvailable(): boolean {
 }
 
 /**
- * Helper to transliterate text while preserving directive wrappers (:sig[...] and :mark[...])
- * and citation chevrons (《...》 and ⟪...⟫), safely handling nested brackets.
- */
-function transformPreservingDirectives(
-  text: string,
-  transform: (chunk: string) => string,
-): string {
-  if (!text) return text;
-  if (text.startsWith("《") && text.endsWith("》")) {
-    return `《${transformPreservingDirectives(text.slice(1, -1), transform)}》`;
-  }
-  if (text.startsWith("⟪") && text.endsWith("⟫")) {
-    return `⟪${transformPreservingDirectives(text.slice(1, -1), transform)}⟫`;
-  }
-
-  let result = "";
-  let i = 0;
-  while (i < text.length) {
-    const sigIdx = text.indexOf(":sig[", i);
-    const markIdx = text.indexOf(":mark[", i);
-    let nextIdx = -1;
-    let prefix = "";
-
-    if (sigIdx !== -1 && (markIdx === -1 || sigIdx < markIdx)) {
-      nextIdx = sigIdx;
-      prefix = ":sig[";
-    } else if (markIdx !== -1) {
-      nextIdx = markIdx;
-      prefix = ":mark[";
-    }
-
-    if (nextIdx === -1) {
-      result += transform(text.slice(i));
-      break;
-    }
-
-    if (nextIdx > i) {
-      result += transform(text.slice(i, nextIdx));
-    }
-
-    let depth = 1;
-    let j = nextIdx + prefix.length;
-    while (j < text.length && depth > 0) {
-      if (text[j] === "[") depth++;
-      else if (text[j] === "]") depth--;
-      j++;
-    }
-
-    if (depth === 0) {
-      const inner = text.slice(nextIdx + prefix.length, j - 1);
-      result += `${prefix}${transform(inner)}]`;
-      i = j;
-    } else {
-      // Unclosed directive, treat remaining segment as text
-      result += transform(text.slice(nextIdx, j));
-      i = j;
-    }
-  }
-
-  return result;
-}
-
-/**
- * Client-side Sanscript fallback for browser mode or when Tauri IPC is not available.
- * Uses lazy dynamic import so the library is never bundled into the main desktop application.
+ * Client-side Sanscript / Hindi fallback for browser mode or when Tauri IPC is not available.
+ * Uses lazy dynamic import so Sanscript is never bundled into the main desktop application.
  */
 export async function jsTransliterate(
   text: string,
   from: "iast" | "hk" | "devanagari",
   to: "iast" | "hk" | "devanagari",
+  language: TransliterationLanguage = "sa",
 ): Promise<string> {
   if (!text || from === to) return text;
+
+  if (language === "hi") {
+    if (from === "devanagari" && to === "iast") {
+      return devanagariToHindiIast(text);
+    }
+    if (from === "iast" && to === "devanagari") {
+      return hindiIastToDevanagari(text);
+    }
+  }
+
   let normalized = text;
   if (from === "iast") {
     normalized = normalized.replace(/ṁ/g, "ṃ").replace(/Ṁ/g, "Ṃ");
@@ -121,13 +79,14 @@ export async function jsTransliterate(
 }
 
 /**
- * Unified transliteration runner routing to native Rust Vidyut when Tauri is present,
- * with explicit logging on backend failure before falling back to Sanscript.
+ * Unified transliteration runner routing to native Rust Vidyut/Hindi engine when Tauri is present,
+ * with explicit logging on backend failure before falling back to JS implementation.
  */
 async function transliterate(
   text: string,
   from: "iast" | "hk" | "devanagari",
   to: "iast" | "hk" | "devanagari",
+  language: TransliterationLanguage = "sa",
 ): Promise<string> {
   if (!text || from === to) return text;
   if (isTauriAvailable()) {
@@ -136,52 +95,60 @@ async function transliterate(
         text,
         from,
         to,
+        language,
       });
     } catch (err) {
       console.warn(
-        "Tauri transliterate_sanskrit IPC error, falling back to Sanscript:",
+        "Tauri transliterate_sanskrit IPC error, falling back to JS:",
         err,
       );
-      return await jsTransliterate(text, from, to);
+      return await jsTransliterate(text, from, to, language);
     }
   }
-  return await jsTransliterate(text, from, to);
+  return await jsTransliterate(text, from, to, language);
 }
 
 /**
- * Transliterates IAST to Devanagari via native Rust Vidyut engine (with JS Sanscript fallback).
+ * Transliterates IAST to Devanagari via native Rust engine (with JS fallback).
  */
-export function iastToDevanagari(text: string): Promise<string> {
-  return transliterate(text, "iast", "devanagari");
+export function iastToDevanagari(
+  text: string,
+  language: TransliterationLanguage = "sa",
+): Promise<string> {
+  return transliterate(text, "iast", "devanagari", language);
 }
 
 /**
- * Transliterates Devanagari to IAST via native Rust Vidyut engine (with JS Sanscript fallback).
+ * Transliterates Devanagari to IAST via native Rust engine (with JS fallback).
  */
-export function devanagariToIast(text: string): Promise<string> {
-  return transliterate(text, "devanagari", "iast");
+export function devanagariToIast(
+  text: string,
+  language: TransliterationLanguage = "sa",
+): Promise<string> {
+  return transliterate(text, "devanagari", "iast", language);
 }
 
 /**
  * Transliterates Harvard-Kyoto (HK) to Devanagari via native Rust Vidyut engine (with JS Sanscript fallback).
  */
 export function hkToDevanagari(text: string): Promise<string> {
-  return transliterate(text, "hk", "devanagari");
+  return transliterate(text, "hk", "devanagari", "sa");
 }
 
 /**
  * Transliterates Devanagari to Harvard-Kyoto (HK) via native Rust Vidyut engine (with JS Sanscript fallback).
  */
 export function devanagariToHk(text: string): Promise<string> {
-  return transliterate(text, "devanagari", "hk");
+  return transliterate(text, "devanagari", "hk", "sa");
 }
 
 /**
- * Smart bidirectional toggle for a specified scheme ('iast' or 'hk').
+ * Smart bidirectional toggle for a specified scheme ('iast' or 'hk') and language ('sa' or 'hi').
  */
 export async function toggleSchemeTransliteration(
   text: string,
   scheme: TransliterationScheme = "iast",
+  language: TransliterationLanguage = "sa",
 ): Promise<string> {
   if (!text) return text;
   if (isTauriAvailable()) {
@@ -189,10 +156,11 @@ export async function toggleSchemeTransliteration(
       return await invoke<string>("toggle_transliteration_scheme", {
         text,
         scheme,
+        language,
       });
     } catch (err) {
       console.warn(
-        "Tauri toggle_transliteration_scheme IPC error, falling back to Sanscript:",
+        "Tauri toggle_transliteration_scheme IPC error, falling back to JS:",
         err,
       );
     }
@@ -200,12 +168,12 @@ export async function toggleSchemeTransliteration(
   const isDeva = containsDevanagari(text);
   if (scheme === "hk") {
     return isDeva
-      ? await jsTransliterate(text, "devanagari", "hk")
-      : await jsTransliterate(text, "hk", "devanagari");
+      ? await jsTransliterate(text, "devanagari", "hk", "sa")
+      : await jsTransliterate(text, "hk", "devanagari", "sa");
   }
   return isDeva
-    ? await jsTransliterate(text, "devanagari", "iast")
-    : await jsTransliterate(text, "iast", "devanagari");
+    ? await jsTransliterate(text, "devanagari", "iast", language)
+    : await jsTransliterate(text, "iast", "devanagari", language);
 }
 
 /**
@@ -213,8 +181,11 @@ export async function toggleSchemeTransliteration(
  * If the input contains Devanagari, convert Devanagari -> IAST.
  * Otherwise, convert IAST -> Devanagari.
  */
-export function toggleTransliteration(text: string): Promise<string> {
-  return toggleSchemeTransliteration(text, "iast");
+export function toggleTransliteration(
+  text: string,
+  language: TransliterationLanguage = "sa",
+): Promise<string> {
+  return toggleSchemeTransliteration(text, "iast", language);
 }
 
 /**
@@ -223,7 +194,7 @@ export function toggleTransliteration(text: string): Promise<string> {
  * Otherwise, convert Harvard-Kyoto -> Devanagari.
  */
 export function toggleHkTransliteration(text: string): Promise<string> {
-  return toggleSchemeTransliteration(text, "hk");
+  return toggleSchemeTransliteration(text, "hk", "sa");
 }
 
 /**
@@ -241,7 +212,6 @@ export function findSanskritWordRange(
     return null;
   }
 
-  // If pos is on a word character, use it directly
   if (targetPos < doc.length && charRegex.test(doc[targetPos])) {
     // Keep targetPos as is
   } else if (
@@ -249,7 +219,6 @@ export function findSanskritWordRange(
     targetPos > 0 &&
     charRegex.test(doc[targetPos - 1])
   ) {
-    // Cursor is right at the end of a word (at EOF or directly on whitespace following a word)
     targetPos = targetPos - 1;
   } else {
     return null;

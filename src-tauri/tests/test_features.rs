@@ -328,6 +328,32 @@ fn test_vidyut_transliteration() {
 }
 
 #[test]
+fn test_hindi_transliteration() {
+    use tauri_app_lib::{toggle_transliteration_with_lang_impl, transliterate_with_lang_impl};
+
+    assert_eq!(
+        transliterate_with_lang_impl("यह आभा बसु है।", "devanagari", "iast", Some("hi")),
+        "yah ābhā basu hai|"
+    );
+    assert_eq!(
+        transliterate_with_lang_impl("कोलकाता में रहती है।", "devanagari", "iast", Some("hi")),
+        "kolkātā mẽ rahtī hai|"
+    );
+    assert_eq!(
+        transliterate_with_lang_impl("rām mẽ hū̃ baṛā patnī", "iast", "devanagari", Some("hi")),
+        "राम में हूँ बड़ा पत्नी"
+    );
+    assert_eq!(
+        toggle_transliteration_with_lang_impl("राम", "iast", Some("hi")),
+        "rām"
+    );
+    assert_eq!(
+        toggle_transliteration_with_lang_impl("rām", "iast", Some("hi")),
+        "राम"
+    );
+}
+
+#[test]
 fn test_docling_docx_ingest() {
     use tauri_app_lib::ingest_document_impl;
     let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

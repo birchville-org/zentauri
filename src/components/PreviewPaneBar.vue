@@ -2,20 +2,26 @@
 import type {
   PreviewPaneMode,
   ScriptMirrorDirection,
+  ScriptMirrorLanguage,
   ScriptMirrorResolvedDirection,
   ScriptMirrorScope,
 } from "../lib/scriptMirror";
+import type { TransliterationLanguage } from "../lib/transliteration";
 
 const props = withDefaults(
   defineProps<{
     mode: PreviewPaneMode;
     direction: ScriptMirrorDirection;
     resolvedDirection: ScriptMirrorResolvedDirection;
+    language?: ScriptMirrorLanguage;
+    resolvedLanguage?: TransliterationLanguage;
     scope: ScriptMirrorScope;
     isSwapped: boolean;
     copied?: boolean;
   }>(),
   {
+    language: "auto",
+    resolvedLanguage: "sa",
     copied: false,
   },
 );
@@ -23,6 +29,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: "update:mode", value: PreviewPaneMode): void;
   (e: "update:direction", value: ScriptMirrorDirection): void;
+  (e: "update:language", value: ScriptMirrorLanguage): void;
   (e: "update:scope", value: ScriptMirrorScope): void;
   (e: "swap"): void;
   (e: "copy"): void;
@@ -32,6 +39,12 @@ function onDirectionChange(event: Event) {
   const value = (event.target as HTMLSelectElement)
     .value as ScriptMirrorDirection;
   emit("update:direction", value);
+}
+
+function onLanguageChange(event: Event) {
+  const value = (event.target as HTMLSelectElement)
+    .value as ScriptMirrorLanguage;
+  emit("update:language", value);
 }
 </script>
 
@@ -78,11 +91,30 @@ function onDirectionChange(event: Event) {
       </button>
     </div>
 
-    <!-- Middle: Direction & Mixed-Text Scope (visible in Script Mirror mode) -->
+    <!-- Middle: Language, Direction & Mixed-Text Scope (visible in Script Mirror mode) -->
     <div
       v-if="props.mode === 'script'"
       class="flex items-center gap-1.5 flex-wrap"
     >
+      <select
+        data-testid="mirror-language-select"
+        :value="props.language"
+        @change="onLanguageChange"
+        aria-label="Transliterationssprache"
+        title="Sprachprofil wählen (Sanskrit oder Hindi)"
+        class="h-6 px-1.5 rounded border border-app-border bg-app-bg text-app-text text-xs font-medium cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-amber-500/60"
+      >
+        <option value="auto">
+          {{
+            props.resolvedLanguage === "hi"
+              ? "Auto (Hindi)"
+              : "Auto (Sanskrit)"
+          }}
+        </option>
+        <option value="sa">Sanskrit</option>
+        <option value="hi">Hindi</option>
+      </select>
+
       <select
         data-testid="mirror-direction-select"
         :value="props.direction"
