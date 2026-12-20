@@ -584,7 +584,7 @@ const boxSnippets = [
 }
 
 .ribbon-format-group {
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 .ribbon-scholarly-group {

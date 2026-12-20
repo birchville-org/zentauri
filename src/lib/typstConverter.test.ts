@@ -138,6 +138,18 @@ describe("typstConverter math handling", () => {
       expect(nonDevaMultiParaTypst).toContain("Absatz 1\n\nAbsatz 2");
       expect(nonDevaMultiParaTypst).not.toContain('fill: rgb("#b22222")');
 
+      const sigWithIastTypst = convertMarkdownToTypst(
+        ":sig[《Gāyatrī》] und :mark[《धर्म》]",
+      );
+      expect(sigWithIastTypst).toContain(
+        '#text(fill: rgb("#ff0000"), weight: "bold")[Gāyatrī]',
+      );
+      expect(sigWithIastTypst).toContain(
+        '#highlight(fill: yellow)[#text(font: ("Noto Serif Devanagari", "Kohinoor Devanagari", "Noto Sans Devanagari", "Devanagari MT"), fill: rgb("#b22222"))[धर्म]]',
+      );
+      expect(sigWithIastTypst).not.toContain("《");
+      expect(sigWithIastTypst).not.toContain("》");
+
       const mixedTypst = convertMarkdownToTypst("《यह (Abha) है।》");
       expect(mixedTypst).not.toContain("《");
       expect(mixedTypst).toContain(

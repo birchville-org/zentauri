@@ -429,11 +429,11 @@ function processInlineScholarly(rawText: string, inTable = false): string {
     } else if (match[2]) {
       // :sig[Text]
       const sigContent = matchedStr.slice(5, -1);
-      result += `#text(fill: rgb("#ff0000"), weight: "bold")[${escapeTypst(sigContent)}]`;
+      result += `#text(fill: rgb("#ff0000"), weight: "bold")[${processInlineScholarly(sigContent, inTable)}]`;
     } else if (match[3]) {
       // :mark[Text]
       const markContent = matchedStr.slice(6, -1);
-      result += `#highlight(fill: yellow)[${escapeTypst(markContent)}]`;
+      result += `#highlight(fill: yellow)[${processInlineScholarly(markContent, inTable)}]`;
     } else if (match[4]) {
       result += "\\\n";
     } else if (match[5]) {
