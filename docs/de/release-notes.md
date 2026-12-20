@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.3.1
+- **Rust-Fix für grossgeschriebenes IAST (`src-tauri/src/lib.rs`, `test_features.rs`):** Bei `Scheme::Iast` wird die Eingabe vor `vidyut-lipi` kleingeschrieben, damit grossgeschriebene Sanskrit-/IAST-Begriffe (`Chandas` → `छन्दस्`, `Gāyatrī` → `गायत्री`, `Śikhariṇī` → `शिखरिणी`) ohne lateinische Restbuchstaben konvertieren; `Scheme::HarvardKyoto` bleibt gross-/kleinschreibungssensitiv.
+- **Explizite `《...》`-Doppelklammern für IAST & Script-Spiegel (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`, `markdown.ts`, `typstConverter.ts`):** Der Standard-Scope im Script-Spiegel (`Deva ⇄ IAST`) ist neu **`《...》` / Blöcke** (`marked`), damit deutscher Fliesstext unberührt bleibt und die `Auto`-Richtungserkennung ausschliesslich markierte Bereiche (`《...》`, `⟪...⟫`, `::: sa|hi|iast`) auswertet. Balancierte Doppelklammern ohne Devanāgarī blenden Begrenzer in HTML-Vorschau, Standalone-HTML, Script-Spiegel, `:sig[...]`/`:mark[...]` sowie Typst-PDF ohne Wechsel auf den Devanāgarī-Font aus (im Editor bleiben die Klammern sichtbar). Neues Tastenkürzel **`⌥⌘S`** (`CmdOrCtrl+Alt+S`) zum Ein-/Auspacken mit `《...》`.
+- **Überlappungsfreie responsive Toolbars & Mobil-Split (`App.vue`, `PreviewPaneBar.vue`, `EditorRibbon.vue`):** Überlappende absolute Header-Positionierung entfernt; CSS Container Queries sorgen bis hinunter zu `320 px` (iPhone) für saubere Umbrüche ohne verdeckte Schaltflächen oder abgeschnittene Popovers, und unter `768 px` stapeln sich Editor und Vorschau vertikal.
+
+---
+
 ### ZenTauri v2.3.0
 - **Hindi-Transliteration nach Lehrbuch-Konvention (`hindi_transliteration.rs`, `hindiTransliteration.ts`, `transliteration.ts`):** Bidirektionale Konvertierung Devanāgarī ⇄ Hindi-IAST mit 1:1-Parität zwischen Rust-Backend und Browser-JS-Fallback inklusive NFC/NFD-Nuktas (`क़/ख़/ग़/ज़/ड़/ढ़/फ़/य़`), Candrabindu- und Wortende-Anusvāra-Nasalvokalen (`hū̃`, `mẽ`, `haĩ`, `nahī̃`, `kỗ`), konsistentem `ळ`/`ऴ` vs. `l̥`/`l̥̄`, Ohala-Schwa-Tilgung und Schutz von `:sig[...]` / `:mark[...]`.
 - **Sprachprofil im Script-Spiegel (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Auswahl zwischen **Auto / Sanskrit / Hindi** in Modus 1 mit automatischer Erkennung über `lang: hi|sa` im Frontmatter, Block-Überschreibung per `::: hi` / `::: sa` und sprachgetrenntem Cache.

@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.3.1
+- **Rust Uppercase IAST Fix (`src-tauri/src/lib.rs`, `test_features.rs`):** Lowercase `Scheme::Iast` input before calling `vidyut-lipi` so capitalized Sanskrit/IAST words (`Chandas` → `छन्दस्`, `Gāyatrī` → `गायत्री`, `Śikhariṇī` → `शिखरिणी`) convert cleanly without leaking Latin initials, while keeping `Scheme::HarvardKyoto` strictly case-sensitive.
+- **Explicit `《...》` Chevrons for IAST & Marked-Scope Script Mirror (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`, `markdown.ts`, `typstConverter.ts`):** Switched the Mode 1 Script Mirror (`Deva ⇄ IAST`) default scope to **`《...》` / Blöcke** (`marked`) so mixed-language Markdown prose stays untouched and `Auto` direction detection evaluates only marked runs (`《...》`, `⟪...⟫`, `::: sa|hi|iast`). Balanced non-Devanāgarī chevrons strip delimiters in HTML preview, Standalone HTML, Script Mirror, `:sig[...]`/`:mark[...]`, and Typst PDF without altering Latin body fonts, while remaining visible in the editor. Added `⌥⌘S` (`CmdOrCtrl+Alt+S`) to wrap/unwrap script chevrons.
+- **Responsive Toolbars & Mobile Split Layout (`App.vue`, `PreviewPaneBar.vue`, `EditorRibbon.vue`):** Removed overlapping `absolute` header positioning, added CSS container queries so ribbon and preview controls wrap cleanly down to `320 px` iPhone widths without clipping popovers or colliding buttons, and stacked editor/preview vertically below `768 px`.
+
+---
+
 ### ZenTauri v2.3.0
 - **Textbook Hindi-IAST Engine (`hindi_transliteration.rs`, `hindiTransliteration.ts`, `transliteration.ts`):** Added deterministic Devanāgarī ⇄ Hindi-IAST transliteration with identical Rust and JS behavior covering Nuktas (`क़/ख़/ग़/ज़/ड़/ढ़/फ़/य़`), Candrabindu / above-headline tilde vowels (`hū̃`, `mẽ`, `haĩ`, `nahī̃`, `kỗ`), `ळ`/`ऴ` vs. `l̥`/`l̥̄` round-tripping, Ohala schwa deletion, and `:sig[...]`/`:mark[...]` wrapper safety.
 - **Script Mirror Language Profile (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`):** Choose **Auto / Sanskrit / Hindi** in Mode 1 with `lang: hi|sa` frontmatter detection, per-block `::: hi` / `::: sa` overrides, and language-isolated caching.

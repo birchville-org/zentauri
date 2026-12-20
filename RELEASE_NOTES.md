@@ -1,3 +1,15 @@
+# Release Notes — ZenTauri v2.3.1
+
+ZenTauri v2.3.1 is a patch release fixing uppercase IAST transliteration in Rust, switching the Mode 1 Script Mirror (`Deva ⇄ IAST`) to explicit `《...》` / container-block scoping by default, unifying balanced chevron delimiter stripping for pure IAST without Devanāgarī fonts, adding the `⌥⌘S` shortcut, and upgrading the app header, EditorRibbon, PreviewPaneBar, and split pane to overlap-free responsive layouts down to 320 px iPhone widths.
+
+## Improvements & Fixes (v2.3.1)
+
+* **Rust Uppercase IAST Fix (`src-tauri/src/lib.rs`, `src-tauri/tests/test_features.rs`):** Lowercase `Scheme::Iast` input before invoking `vidyut-lipi` so capitalized IAST terms (`Chandas` → `छन्दस्`, `Gāyatrī` → `गायत्री`, `Śikhariṇī` → `शिखरिणी`) convert cleanly without leaving Latin uppercase initials, while preserving strict case-sensitivity for `Scheme::HarvardKyoto`.
+* **Explicit `《...》` Chevrons for IAST & Marked-Scope Default (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`, `markdown.ts`, `typstConverter.ts`):** Changed the Mode 1 Script Mirror default scope to **`《...》` / Blöcke** (`marked`) so unmarked German prose stays untouched and `Auto` direction detection evaluates only marked spans (`《...》`, `⟪...⟫`, `::: sa|hi|iast`). Balanced non-Devanāgarī chevrons strip delimiters in HTML preview, Standalone HTML, Script Mirror, `:sig[...]`/`:mark[...]`, and Typst PDF while keeping Latin body fonts unchanged and chevrons visible in the editor. Added `⌥⌘S` (`CmdOrCtrl+Alt+S`) to wrap or unwrap `《...》`.
+* **Responsive Non-Overlapping Toolbars & Mobile Split (`App.vue`, `PreviewPaneBar.vue`, `EditorRibbon.vue`):** Replaced `absolute` header positioning with a responsive grid/flex header, wrapped `EditorRibbon` and `PreviewPaneBar` controls cleanly via CSS container queries with comfortable touch targets down to `320 px` iPhone screens, and stacked editor and preview vertically below `768 px`.
+
+---
+
 # Release Notes — ZenTauri v2.3.0
 
 ZenTauri v2.3.0 is a minor release adding deterministic **Hindi transliteration (Devanāgarī ⇄ Hindi-IAST, textbook convention)** in both the native Rust backend and the browser JS fallback, a **Sanskrit / Hindi language profile selector** in the Mode 1 Script Mirror, and **Hindi compose-key shortcuts** guarded against Markdown/KaTeX conflicts.
