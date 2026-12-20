@@ -33,6 +33,7 @@ ZenTauri deliberately provides a focused, media-neutral set of scholarly syntax 
 - **Cheatsheet:** A quick reference to standard and scholarly Markdown.
 - **Transliteration (IAST ⇄ Devanāgarī):** \`⌥⌘D\` / \`Ctrl+Alt+D\` or \`F4\`
 - **Transliteration (Harvard-Kyoto ⇄ Devanāgarī):** \`⌥⌘H\` / \`Ctrl+Alt+H\` or \`Shift+F4\`
+- **Wrap / Unwrap Script Chevrons (\`《...》\`):** \`⌥⌘S\` / \`Ctrl+Alt+S\` (for marking both Devanāgarī and IAST runs)
 
 ---
 Checkout the other help files to learn about advanced extensions!
@@ -107,7 +108,7 @@ $$
 
 - **Signal Red Highlight:** Extended Markdown syntax \`:sig[Signal Red Text]\` renders as: :sig[Signal Red Text]
 - **Yellow Highlighter (Marker):** Extended Markdown syntax \`:mark[Yellow Highlight]\` renders as: :mark[Yellow Highlight]
-- **Sanskrit Formatting:** Extended Markdown syntax \`《संस्कृतम्》\` renders as: 《संस्कृतम्》
+- **Sanskrit & IAST Formatting:** Extended Markdown syntax \`《संस्कृतम्》\` highlights Devanāgarī with the Devanāgarī font stack, while pure IAST spans such as \`《Gāyatrī》\` hide the chevron delimiters in HTML, Typst PDF, and the Script Mirror (\`Deva ⇄ IAST\`, default scope **《...》 / Blocks**) without changing the Latin body font. Inline sample: 《संस्कृतम्》 / 《Gāyatrī》
 - **Inline Line Break:** Extended Markdown syntax \`:br\` inserts an in-cell line break.
 - **Inline Indent:** Extended Markdown syntax \`:indent\` inserts an in-cell tab indentation.
 `;

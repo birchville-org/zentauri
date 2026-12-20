@@ -328,6 +328,28 @@ fn test_vidyut_transliteration() {
 }
 
 #[test]
+fn test_transliterate_iast_uppercase_and_hk_case_sensitivity() {
+    use tauri_app_lib::transliterate_sanskrit_impl;
+
+    // Uppercase Latin and IAST initials must be lowercased before vidyut-lipi IAST lookup
+    assert_eq!(transliterate_sanskrit_impl("Chandas", "iast", "devanagari"), "छन्दस्");
+    assert_eq!(transliterate_sanskrit_impl("Gāyatrī", "iast", "devanagari"), "गायत्री");
+    assert_eq!(transliterate_sanskrit_impl("Mālinī", "iast", "devanagari"), "मालिनी");
+    assert_eq!(transliterate_sanskrit_impl("Śikhariṇī", "iast", "devanagari"), "शिखरिणी");
+    assert_eq!(transliterate_sanskrit_impl("Indravajrā", "iast", "devanagari"), "इन्द्रवज्रा");
+    assert_eq!(transliterate_sanskrit_impl("Upendravajrā", "iast", "devanagari"), "उपेन्द्रवज्रा");
+    assert_eq!(transliterate_sanskrit_impl("Viyoginī", "iast", "devanagari"), "वियोगिनी");
+    assert_eq!(transliterate_sanskrit_impl("Ātman", "iast", "devanagari"), "आत्मन्");
+    assert_eq!(transliterate_sanskrit_impl("Ṛgveda", "iast", "devanagari"), "ऋग्वेद");
+    assert_eq!(transliterate_sanskrit_impl(":sig[Chandas]", "iast", "devanagari"), ":sig[छन्दस्]");
+    assert_eq!(transliterate_sanskrit_impl("Saṁskṛtam", "iast", "devanagari"), "संस्कृतम्");
+
+    // Harvard-Kyoto is strictly case-sensitive and must never be lowercased
+    assert_eq!(transliterate_sanskrit_impl("kRSNaH", "hk", "devanagari"), "कृष्णः");
+    assert_eq!(transliterate_sanskrit_impl("zAntiH", "hk", "devanagari"), "शान्तिः");
+}
+
+#[test]
 fn test_hindi_transliteration() {
     use tauri_app_lib::{toggle_transliteration_with_lang_impl, transliterate_with_lang_impl};
 

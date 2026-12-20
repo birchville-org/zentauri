@@ -53,6 +53,26 @@ describe("detectScriptMirrorDirection", () => {
       "kṛṣṇaḥ\nआत्मैवेदमग्र आसीत्पुरुषविधः सोऽनुवीक्ष्य नान्यदात्मनोऽपश्यत् ।";
     expect(detectScriptMirrorDirection(mostlyDeva)).toBe("deva-to-iast");
   });
+
+  it("ignores unmarked German prose when detecting direction in marked scope", () => {
+    const chandasDoc = [
+      "**《Chandas》** (《छन्दस्》) bedeutet **Versmass**. Das Wort bezeichnet zweierlei:",
+      "- 《Vedāṅga》, Piṅgalas *《Chandaḥsūtra》*",
+      "- 《Gāyatrī》 im Veda oder 《Mālinī》 und 《Śikhariṇī》 in der Dichtung.",
+    ].join("\n");
+    expect(detectScriptMirrorDirection(chandasDoc, "marked")).toBe(
+      "iast-to-deva",
+    );
+
+    const mixedWithLongDeva = [
+      "Sehr langer deutscher Einleitungstext mit vielen Wörtern über Grammatik und Metrik, plus unmarkiertes śāntiḥ.",
+      "Markierte Passage: 《वह आभा बसु है। वह अठारह साल की है।》",
+      "Weitere deutsche Erklärung ohne Markierung.",
+    ].join("\n");
+    expect(detectScriptMirrorDirection(mixedWithLongDeva, "marked")).toBe(
+      "deva-to-iast",
+    );
+  });
 });
 
 describe("transformMarkdownForScriptMirror", () => {
@@ -289,5 +309,29 @@ describe("transformMarkdownForScriptMirror", () => {
     const mixedLines = mixedRes.markdown.split("\n");
     expect(mixedLines[1]).toBe("rāma");
     expect(mixedLines[5]).toBe("rām");
+  });
+
+  it("resolves auto direction strictly from marked spans in mixed German/IAST/Devanagari docs", async () => {
+    const mixedChandas = [
+      "**《Chandas》** (《छन्दस्》) bedeutet **Versmass**. Das Wort bezeichnet:",
+      "- 《Gāyatrī》, 《Mālinī》 und 《Śikhariṇī》",
+      "",
+      "::: iast",
+      "Indravajrā",
+      ":::",
+    ].join("\n");
+
+    const res = await transformMarkdownForScriptMirror(mixedChandas, {
+      direction: "auto",
+      scope: "marked",
+    });
+
+    expect(res.resolvedDirection).toBe("iast-to-deva");
+    const lines = res.markdown.split("\n");
+    expect(lines[0]).toBe(
+      "**《छन्दस्》** (《छन्दस्》) bedeutet **Versmass**. Das Wort bezeichnet:",
+    );
+    expect(lines[1]).toBe("- 《गायत्री》, 《मालिनी》 und 《शिखरिणी》");
+    expect(lines[4]).toBe("इन्द्रवज्रा");
   });
 });

@@ -535,6 +535,15 @@ function isSanskritDevSpanOpen(token: Token | undefined): boolean {
   );
 }
 
+function stripOuterChevronsLiteral(raw: string): string {
+  const m = raw.match(/^[⟪《]([\s\S]*?)[⟫⟩》](\s*\|\|?)?$/);
+  return m ? `${m[1]}${m[2] ?? ""}` : raw;
+}
+
+function stripClosingChevronChar(closeRaw: string): string {
+  return closeRaw.replace(/^[⟫⟩》]/, "");
+}
+
 function reconcileCapturedScholarlySpans(
   inlineToken: Token,
   capturedQueue: string[] | undefined,
@@ -558,14 +567,22 @@ function reconcileCapturedScholarlySpans(
       const innerText = children[i + 1].content;
       changed = true;
       if (!hasDevanagari(rawOriginal ?? innerText)) {
-        nextChildren.push(makeTextToken(state, rawOriginal ?? innerText));
+        pushMergedText(
+          nextChildren,
+          state,
+          stripOuterChevronsLiteral(rawOriginal ?? innerText),
+        );
       } else {
         pushDevanagariSegmentedText(nextChildren, innerText, state);
       }
       i += 3;
       continue;
     }
-    nextChildren.push(child);
+    if (child.type === "text") {
+      pushMergedText(nextChildren, state, child.content);
+    } else {
+      nextChildren.push(child);
+    }
     i++;
   }
 
@@ -598,6 +615,16 @@ function splitInlineChildrenToAtoms(children: Token[]): InlineAtom[] {
   return atoms;
 }
 
+function pushMergedText(out: Token[], state: StateCore, content: string): void {
+  if (!content) return;
+  const last = out[out.length - 1];
+  if (last && last.type === "text") {
+    last.content += content;
+  } else {
+    out.push(makeTextToken(state, content));
+  }
+}
+
 function pushAtomAsToken(
   out: Token[],
   atom: InlineAtom,
@@ -608,9 +635,7 @@ function pushAtomAsToken(
     return;
   }
   const content = atom.kind === "text" ? atom.content : atom.raw;
-  if (content) {
-    out.push(makeTextToken(state, content));
-  }
+  pushMergedText(out, state, content);
 }
 
 function resolveChevronDanda(
@@ -746,15 +771,19 @@ function rewriteCrossTokenChevronsInInline(
         const closeAtom = atoms[matchIdx];
         if (closeAtom.kind === "close") {
           const rawInner = atoms.slice(idx + 1, matchIdx);
-          // Leave same-token pairs untouched (mdTypst / already reconciled by Pass 0)
-          // and leave non-Devanāgarī spans completely literal including chevrons
-          if (
-            atom.sourceChildIdx === closeAtom.sourceChildIdx ||
-            !atomsHaveDevanagari(rawInner)
-          ) {
+          // Leave same-token pairs untouched (mdTypst / already reconciled by Pass 0);
+          // strip delimiters on cross-token non-Devanāgarī spans without Devanāgarī font or danda conversion
+          if (atom.sourceChildIdx === closeAtom.sourceChildIdx) {
             for (let k = idx; k <= matchIdx; k++) {
               pushAtomAsToken(nextChildren, atoms[k], state);
             }
+          } else if (!atomsHaveDevanagari(rawInner)) {
+            changed = true;
+            for (const innerAtom of rawInner) {
+              pushAtomAsToken(nextChildren, innerAtom, state);
+            }
+            const trailing = stripClosingChevronChar(closeAtom.raw);
+            pushMergedText(nextChildren, state, trailing);
           } else {
             changed = true;
             const { adjustedAtoms } = resolveChevronDanda(
@@ -964,8 +993,29 @@ function rewriteCrossParagraphChevrons(state: StateCore): void {
         }
       }
 
-      // Non-Devanāgarī multi-paragraph chevrons remain literal text
+      // Non-Devanāgarī multi-paragraph chevrons strip outer delimiters without sanskrit-dev or danda conversion
       if (!containsDeva) {
+        const startChildren: Token[] = [];
+        for (let k = 0; k < openInfo.atomIndex; k++) {
+          pushAtomAsToken(startChildren, openInfo.atoms[k], state);
+        }
+        for (const tailAtom of startTailAtoms) {
+          pushAtomAsToken(startChildren, tailAtom, state);
+        }
+        startInline.children = startChildren;
+
+        const endInline = tokens[paraInlineIndices[endParaPos]];
+        const endChildren: Token[] = [];
+        for (const headAtom of endHeadAtoms) {
+          pushAtomAsToken(endChildren, headAtom, state);
+        }
+        const trailingClose = stripClosingChevronChar(closeAtom.raw);
+        pushMergedText(endChildren, state, trailingClose);
+        for (let k = closeInfo.atomIndex + 1; k < closeInfo.atoms.length; k++) {
+          pushAtomAsToken(endChildren, closeInfo.atoms[k], state);
+        }
+        endInline.children = endChildren;
+
         p = endParaPos;
         continue;
       }

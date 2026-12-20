@@ -707,9 +707,9 @@ const scriptMirrorDirection = ref<ScriptMirrorDirection>(
 );
 const scriptMirrorScope = ref<ScriptMirrorScope>(
   readStoredOption(
-    "zentauri-script-mirror-scope",
-    ["document", "marked"],
-    "document",
+    "zentauri-script-mirror-scope-v2",
+    ["marked", "document"],
+    "marked",
   ),
 );
 const scriptMirrorLanguage = ref<ScriptMirrorLanguage>(
@@ -830,7 +830,7 @@ function setScriptMirrorLanguage(lang: ScriptMirrorLanguage) {
 
 function setScriptMirrorScope(scope: ScriptMirrorScope) {
   scriptMirrorScope.value = scope;
-  persistOption("zentauri-script-mirror-scope", scope);
+  persistOption("zentauri-script-mirror-scope-v2", scope);
 }
 
 function togglePaneSwap() {
@@ -1630,6 +1630,11 @@ onMounted(() => {
           break;
         case "transliterate_hk":
           handleToggleTransliteration("hk");
+          break;
+        case "wrap_script_chevrons":
+          if (workMode.value === "markdown") {
+            editorRef.value?.wrapSelection("《", "》");
+          }
           break;
         case "auto_repair": {
           const tab = tabs.value[activeTabIndex.value];
@@ -3016,10 +3021,66 @@ async function handleCopyHtml() {
     <UpdateNotification ref="updateNotificationRef" class="print:hidden" />
     
     <!-- Toolbar -->
-    <header class="flex-none flex items-center px-4 py-2 border-b border-app-border bg-app-bg-secondary select-none print:hidden relative z-30" data-tauri-drag-region>
-      <!-- Auto-Save, Auto-Repair & Export Status -->
-      <div class="flex-1 text-center text-sm absolute left-0 right-0 pointer-events-none flex items-center justify-center">
-        <div class="pointer-events-auto inline-flex items-center gap-3">
+    <header
+      class="flex-none flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-2 sm:px-4 py-1.5 sm:py-2 border-b border-app-border bg-app-bg-secondary select-none print:hidden relative z-30 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-2"
+      data-tauri-drag-region
+    >
+      <!-- 3-Work-Modes Switcher (Modus 1, 2, 3) -->
+      <div class="flex items-center bg-app-bg p-0.5 rounded-lg border border-app-border shadow-xs z-10 relative shrink-0 lg:justify-self-start">
+        <!-- Modus 1: Authoring -->
+        <button
+          @click="setWorkMode('markdown')"
+          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap"
+          :class="workMode === 'markdown' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
+          title="Modus 1: Markdown Authoring (Cmd/Ctrl+1)"
+          aria-label="Modus 1: Markdown Authoring"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+          <span class="hidden sm:inline">Authoring</span>
+        </button>
+
+        <!-- Modus 2: Synopse -->
+        <button
+          @click="setWorkMode('synoptic')"
+          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap"
+          :class="workMode === 'synoptic' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
+          title="Modus 2: Synoptische Edition & Master-JSON (Cmd/Ctrl+2)"
+          aria-label="Modus 2: Synoptische Edition"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            <line x1="12" y1="6" x2="16" y2="6"/>
+            <line x1="12" y1="10" x2="16" y2="10"/>
+            <line x1="12" y1="14" x2="16" y2="14"/>
+          </svg>
+          <span class="hidden sm:inline">Synopse</span>
+        </button>
+
+        <!-- Modus 3: Vergleich & QA -->
+        <button
+          @click="setWorkMode('pdf-qa')"
+          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer whitespace-nowrap"
+          :class="workMode === 'pdf-qa' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
+          title="Modus 3: Dokumenten-Vergleich & QA (Cmd/Ctrl+3)"
+          aria-label="Dual PDF QA Mode"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+            <polyline points="14 2 14 8 20 8"/>
+            <line x1="9" y1="13" x2="15" y2="13"/>
+            <line x1="9" y1="17" x2="15" y2="17"/>
+          </svg>
+          <span class="hidden sm:inline">Vergleich</span>
+        </button>
+      </div>
+
+      <!-- Auto-Save, Auto-Repair & Export Status (wraps cleanly below on narrow/iPhone screens, dead-center on desktop) -->
+      <div class="order-3 w-full text-center text-sm flex items-center justify-center pt-1 border-t border-app-border/50 lg:order-none lg:w-auto lg:pt-0 lg:border-t-0 lg:justify-self-center">
+        <div class="inline-flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
           <div class="inline-flex items-center gap-1.5 text-app-text-secondary font-medium">
             <button
               id="header-autosave-switch"
@@ -3046,62 +3107,9 @@ async function handleCopyHtml() {
           </div>
         </div>
       </div>
-      
-      <!-- 3-Work-Modes Switcher (Modus 1, 2, 3) -->
-      <div class="flex items-center bg-app-bg p-0.5 rounded-lg border border-app-border shadow-xs z-10 relative">
-        <!-- Modus 1: Authoring -->
-        <button
-          @click="setWorkMode('markdown')"
-          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer"
-          :class="workMode === 'markdown' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
-          title="Modus 1: Markdown Authoring (Cmd/Ctrl+1)"
-          aria-label="Modus 1: Markdown Authoring"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
-          </svg>
-          <span>Authoring</span>
-        </button>
 
-        <!-- Modus 2: Synopse -->
-        <button
-          @click="setWorkMode('synoptic')"
-          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer"
-          :class="workMode === 'synoptic' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
-          title="Modus 2: Synoptische Edition & Master-JSON (Cmd/Ctrl+2)"
-          aria-label="Modus 2: Synoptische Edition"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-            <line x1="12" y1="6" x2="16" y2="6"/>
-            <line x1="12" y1="10" x2="16" y2="10"/>
-            <line x1="12" y1="14" x2="16" y2="14"/>
-          </svg>
-          <span>Synopse</span>
-        </button>
-
-        <!-- Modus 3: Vergleich & QA -->
-        <button
-          @click="setWorkMode('pdf-qa')"
-          class="h-7 px-2.5 flex items-center gap-1.5 rounded-md text-xs transition-colors cursor-pointer"
-          :class="workMode === 'pdf-qa' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400 font-semibold shadow-xs ring-1 ring-amber-500/30' : 'text-app-text-secondary hover:text-app-text hover:bg-app-bg-hover font-medium'"
-          title="Modus 3: Dokumenten-Vergleich & QA (Cmd/Ctrl+3)"
-          aria-label="Dual PDF QA Mode"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-            <polyline points="14 2 14 8 20 8"/>
-            <line x1="9" y1="13" x2="15" y2="13"/>
-            <line x1="9" y1="17" x2="15" y2="17"/>
-          </svg>
-          <span>Vergleich</span>
-        </button>
-      </div>
-      
       <!-- Unified View Mode & Representation Action Toolbar -->
-      <div class="flex items-center bg-app-bg p-1 rounded-md border border-app-border shadow-xs z-10 relative ml-auto">
+      <div class="flex items-center flex-wrap gap-0.5 bg-app-bg p-1 rounded-md border border-app-border shadow-xs z-10 relative ml-auto lg:ml-0 lg:justify-self-end">
 
         <!-- Group 1: Split Preview Toggle when in Markdown Authoring Mode -->
         <div v-if="workMode === 'markdown'" class="flex items-center">
@@ -3131,11 +3139,13 @@ async function handleCopyHtml() {
         </div>
 
         <!-- Mode Indicator / Info Pill when in Synoptic or PDF-QA Mode -->
-        <div v-else-if="workMode === 'synoptic'" class="px-2 py-0.5 text-xs font-mono font-medium text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-          <span>Modus 2: Synoptic Edition</span>
+        <div v-else-if="workMode === 'synoptic'" class="px-2 py-0.5 text-xs font-mono font-medium text-amber-700 dark:text-amber-400 flex items-center gap-1.5 whitespace-nowrap">
+          <span class="sm:hidden">M2</span>
+          <span class="hidden sm:inline">Modus 2: Synoptic Edition</span>
         </div>
-        <div v-else-if="workMode === 'pdf-qa'" class="px-2 py-0.5 text-xs font-mono font-medium text-amber-700 dark:text-amber-400 flex items-center gap-1.5">
-          <span>Modus 3: Vergleich & QA</span>
+        <div v-else-if="workMode === 'pdf-qa'" class="px-2 py-0.5 text-xs font-mono font-medium text-amber-700 dark:text-amber-400 flex items-center gap-1.5 whitespace-nowrap">
+          <span class="sm:hidden">M3</span>
+          <span class="hidden sm:inline">Modus 3: Vergleich & QA</span>
         </div>
 
         <!-- Distinct Group Separator 1 -->
@@ -3472,7 +3482,18 @@ async function handleCopyHtml() {
         <!-- Editor/Preview/QA Split Container -->
         <div
           ref="editorSplitContainerRef"
-          :class="{ 'flex-row-reverse': workMode === 'markdown' && showPreview && isPaneSwapped }"
+          :style="
+            workMode === 'markdown' && showPreview
+              ? { '--editor-split': `${editorSplitPercent}%` }
+              : {}
+          "
+          :class="
+            workMode === 'markdown' && showPreview
+              ? isPaneSwapped
+                ? 'flex-col-reverse md:flex-row-reverse'
+                : 'flex-col md:flex-row'
+              : 'flex-row'
+          "
           class="flex-1 flex overflow-hidden print:block print:overflow-visible print:h-auto relative"
         >
           <!-- Dual PDF QA Viewer Pane (Mode 3) -->
@@ -3495,11 +3516,16 @@ async function handleCopyHtml() {
 
           <!-- Standard Markdown Editor & Preview Panes (Mode 1) -->
           <template v-if="workMode === 'markdown'">
-            <!-- Editor Pane (Center/Left) -->
+            <!-- Editor Pane (Center/Left, stacked vertically on mobile/iPhone) -->
             <div
-              :class="showPreview ? (isPaneSwapped ? 'flex-none border-l border-app-border' : 'flex-none border-r border-app-border') : 'flex-1 border-r-0'"
-              :style="showPreview ? { width: `${editorSplitPercent}%` } : {}"
-              class="h-full min-w-[200px] flex flex-col print:hidden"
+              :class="
+                showPreview
+                  ? isPaneSwapped
+                    ? 'split-editor-pane flex-1 min-h-0 min-w-0 border-t md:border-t-0 md:flex-none md:h-full md:min-w-[200px] md:border-l border-app-border'
+                    : 'split-editor-pane flex-1 min-h-0 min-w-0 border-b md:border-b-0 md:flex-none md:h-full md:min-w-[200px] md:border-r border-app-border'
+                  : 'flex-1 min-w-0 h-full border-r-0'
+              "
+              class="flex flex-col print:hidden"
             >
               <!-- Editor Formatting Ribbon -->
               <EditorRibbon
@@ -3535,15 +3561,15 @@ async function handleCopyHtml() {
               v-if="showPreview"
               @mousedown="startEditorSplitResize"
               @dblclick="resetEditorSplit"
-              class="w-1.5 -ml-1 -mr-0.5 flex-none bg-transparent hover:bg-amber-500/50 active:bg-amber-600 cursor-col-resize select-none transition-colors h-full z-30"
+              class="hidden md:block w-1.5 -ml-1 -mr-0.5 flex-none bg-transparent hover:bg-amber-500/50 active:bg-amber-600 cursor-col-resize select-none transition-colors h-full z-30"
               title="Drag to resize editor/preview split (Double-click for 50/50)"
             />
 
-            <!-- Preview Pane (Right, or Left when swapped) -->
+            <!-- Preview Pane (Right/Bottom, or Left/Top when swapped) -->
             <div
               v-show="showPreview"
               :class="{ 'pointer-events-none select-none': isResizingEditorSplit }"
-              class="flex-1 h-full flex flex-col bg-app-bg min-w-[200px] print:!block print:w-full print:h-auto print:overflow-visible print:bg-white"
+              class="flex-1 min-h-0 min-w-0 md:h-full md:min-w-[200px] flex flex-col bg-app-bg print:!block print:w-full print:h-auto print:overflow-visible print:bg-white"
             >
               <PreviewPaneBar
                 :mode="previewPaneMode"
@@ -3626,3 +3652,18 @@ async function handleCopyHtml() {
     </transition>
   </main>
 </template>
+
+<style scoped>
+@media (min-width: 768px) {
+  .split-editor-pane {
+    width: var(--editor-split, 50%);
+  }
+}
+
+@media (pointer: coarse) {
+  header button:not([role="switch"]) {
+    min-block-size: 36px;
+    min-inline-size: 36px;
+  }
+}
+</style>

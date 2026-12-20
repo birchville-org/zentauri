@@ -887,7 +887,7 @@ pub fn transliterate_sanskrit_impl(text: &str, from_name: &str, to_name: &str) -
     }
 
     let normalized = if from == Scheme::Iast {
-        text.replace('ṁ', "ṃ").replace('Ṁ', "Ṃ")
+        text.to_lowercase().replace('ṁ', "ṃ")
     } else {
         text.to_string()
     };
@@ -1217,6 +1217,7 @@ pub fn run() {
                     &PredefinedMenuItem::separator(app)?,
                     &MenuItem::with_id(app, "transliterate_devanagari", "Transliterate IAST ⇄ Devanāgarī", true, Some("CmdOrCtrl+Alt+D"))?,
                     &MenuItem::with_id(app, "transliterate_hk", "Transliterate Harvard-Kyoto ⇄ Devanāgarī", true, Some("CmdOrCtrl+Alt+H"))?,
+                    &MenuItem::with_id(app, "wrap_script_chevrons", "Wrap in Script Chevrons (《...》)", true, Some("CmdOrCtrl+Alt+S"))?,
                     &MenuItem::with_id(app, "auto_repair", "Auto-Repair Typography & Dandas", true, None::<String>)?,
                 ],
             )?;
@@ -1325,6 +1326,7 @@ pub fn run() {
                     | "copy_html"
                     | "transliterate_devanagari"
                     | "transliterate_hk"
+                    | "wrap_script_chevrons"
                     | "auto_repair"
                     | "mode_markdown"
                     | "mode_synoptic"

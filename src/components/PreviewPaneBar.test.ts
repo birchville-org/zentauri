@@ -70,6 +70,21 @@ describe("PreviewPaneBar", () => {
     expect(copyBtn.text()).toContain("Kopiert");
     await copyBtn.trigger("click");
     expect(wrapper.emitted("copy")).toBeTruthy();
+
+    // 《...》 / Blöcke must appear before Dokument in the scope group
+    const scopeBtns = wrapper
+      .find('[aria-label="Mischtext-Bereich"]')
+      .findAll("button");
+    expect(scopeBtns.map((b) => b.attributes("data-testid"))).toEqual([
+      "mirror-scope-marked",
+      "mirror-scope-document",
+    ]);
+
+    // Toolbar landmark and live copy announcement region are present
+    expect(wrapper.find('[role="toolbar"]').exists()).toBe(true);
+    expect(wrapper.find('[role="status"]').text()).toContain(
+      "Konvertierter Text in die Zwischenablage kopiert",
+    );
   });
 
   it("emits swap event when clicking the swap button", async () => {

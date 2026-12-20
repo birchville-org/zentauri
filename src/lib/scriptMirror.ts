@@ -81,11 +81,33 @@ function countMatches(text: string, regex: RegExp): number {
 /**
  * Automatically detects the primary transliteration direction for a Markdown document,
  * ignoring YAML frontmatter and fenced code blocks.
+ * When `scope === "marked"`, evaluates only text inside 《...》, ⟪...⟫, and ::: sa|hi|iast blocks.
  */
 export function detectScriptMirrorDirection(
   source: string,
+  scope: ScriptMirrorScope = "document",
 ): ScriptMirrorResolvedDirection {
   if (!source) return "iast-to-deva";
+
+  if (scope === "marked") {
+    let markedDevaCount = 0;
+    let markedLatinCount = 0;
+    scanDocumentLines(source, {
+      scope: "marked",
+      resolvedLanguage: "sa",
+      splitPrefix: true,
+      collectLines: false,
+      onConvertibleSpan: (raw) => {
+        markedDevaCount += countMatches(raw, DEVA_CHAR_RE);
+        markedLatinCount += countMatches(raw, LATIN_CHAR_RE);
+      },
+    });
+    if (markedDevaCount === 0) return "iast-to-deva";
+    if (markedLatinCount === 0) return "deva-to-iast";
+    return markedDevaCount >= markedLatinCount
+      ? "deva-to-iast"
+      : "iast-to-deva";
+  }
 
   const lines = source.split("\n");
   let inFrontmatter = false;
@@ -234,12 +256,11 @@ function splitLinePrefix(line: string): { prefix: string; rest: string } {
 }
 
 interface InlineScanContext {
-  direction: ScriptMirrorResolvedDirection;
   scope: ScriptMirrorScope;
   inExplicitScriptBlock: boolean;
   inChevron: ChevronState;
   isTableRow: boolean;
-  queueChunk: (chunk: string, dir: ScriptMirrorResolvedDirection) => LinePart;
+  onConvertibleSpan: (raw: string, out: LinePart[]) => void;
 }
 
 /**
@@ -267,19 +288,7 @@ function collectInlineParts(text: string, ctx: InlineScanContext): LinePart[] {
       return;
     }
 
-    if (ctx.direction === "deva-to-iast") {
-      const runs = splitDevanagariRuns(raw);
-      for (const run of runs) {
-        if (run.isDevanagari) {
-          out.push(ctx.queueChunk(run.text, "deva-to-iast"));
-        } else {
-          out.push(run.text);
-        }
-      }
-      return;
-    }
-
-    out.push(ctx.queueChunk(raw, "iast-to-deva"));
+    ctx.onConvertibleSpan(raw, out);
   }
 
   while (i < text.length) {
@@ -529,6 +538,170 @@ function collectInlineParts(text: string, ctx: InlineScanContext): LinePart[] {
   return out;
 }
 
+interface DocumentScanOptions {
+  scope: ScriptMirrorScope;
+  resolvedLanguage: TransliterationLanguage;
+  splitPrefix: boolean;
+  collectLines: boolean;
+  onConvertibleSpan: (
+    raw: string,
+    out: LinePart[],
+    activeLineLang: TransliterationLanguage,
+  ) => void;
+}
+
+function scanDocumentLines(
+  source: string,
+  scanOpts: DocumentScanOptions,
+): LinePart[][] {
+  const lines = source.split("\n");
+  let inFrontmatter = false;
+  let inCodeFence = false;
+  let codeFenceChar = "";
+  let codeFenceLen = 0;
+  let inMathBlock = false;
+  const containerStack: string[] = [];
+  let inChevron: ChevronState = null;
+
+  const linePartsList: LinePart[][] = [];
+
+  for (let idx = 0; idx < lines.length; idx++) {
+    const line = lines[idx];
+
+    // 1. YAML Frontmatter
+    if (idx === 0 && /^\s*---\s*$/.test(line)) {
+      inFrontmatter = true;
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+    if (inFrontmatter) {
+      if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
+        inFrontmatter = false;
+      }
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    // 2. Fenced Code Blocks (``` / ~~~)
+    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+    if (fenceMatch) {
+      const char = fenceMatch[1][0];
+      const len = fenceMatch[1].length;
+      if (!inCodeFence) {
+        inCodeFence = true;
+        codeFenceChar = char;
+        codeFenceLen = len;
+        if (scanOpts.collectLines) linePartsList.push([line]);
+        continue;
+      }
+      if (
+        char === codeFenceChar &&
+        len >= codeFenceLen &&
+        /^\s*(`{3,}|~{3,})\s*$/.test(line)
+      ) {
+        inCodeFence = false;
+        if (scanOpts.collectLines) linePartsList.push([line]);
+        continue;
+      }
+    }
+    if (inCodeFence) {
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    // 3. Display Math Blocks ($$ ... $$)
+    if (/^\s*\$\$\s*$/.test(line)) {
+      inMathBlock = !inMathBlock;
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+    if (inMathBlock) {
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    // 4. Block Container Fences (::: ... / :::)
+    if (/^\s*:{3,}\s*$/.test(line)) {
+      if (containerStack.length > 0) {
+        containerStack.pop();
+      }
+      inChevron = null;
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+    const containerOpenMatch = line.match(/^\s*:{3,}\s*([a-zA-Z0-9_-]+)/);
+    if (containerOpenMatch) {
+      containerStack.push(containerOpenMatch[1].toLowerCase());
+      inChevron = null;
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    // Excluded German block (::: de ... :::)
+    if (containerStack.includes("de")) {
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    // Reset unclosed chevrons at heading section breaks
+    if (/^\s*#{1,6}\s+/.test(line)) {
+      inChevron = null;
+    }
+
+    // Non-content structural lines (horizontal rule, table separator, link ref definitions)
+    if (
+      /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line) ||
+      /^\s*\|?(?=[\s|:-]*-)[\s:-]+\|[\s|:-]*$/.test(line) ||
+      /^\s*\[[^^\]]+\]:\s+\S.*$/.test(line)
+    ) {
+      if (scanOpts.collectLines) linePartsList.push([line]);
+      continue;
+    }
+
+    const inExplicitScriptBlock = containerStack.some((name) =>
+      EXPLICIT_SCRIPT_CONTAINERS.has(name),
+    );
+    let activeLineLang: TransliterationLanguage = scanOpts.resolvedLanguage;
+    for (let k = containerStack.length - 1; k >= 0; k--) {
+      if (containerStack[k] === "hi") {
+        activeLineLang = "hi";
+        break;
+      }
+      if (containerStack[k] === "sa") {
+        activeLineLang = "sa";
+        break;
+      }
+    }
+    const isTableRow = /^\s*\|/.test(line);
+
+    const ctx: InlineScanContext = {
+      scope: scanOpts.scope,
+      inExplicitScriptBlock,
+      inChevron,
+      isTableRow,
+      onConvertibleSpan: (raw, out) =>
+        scanOpts.onConvertibleSpan(raw, out, activeLineLang),
+    };
+
+    if (scanOpts.splitPrefix) {
+      const { prefix, rest } = splitLinePrefix(line);
+      const restParts = collectInlineParts(rest, ctx);
+      inChevron = ctx.inChevron;
+      if (scanOpts.collectLines) {
+        linePartsList.push(prefix ? [prefix, ...restParts] : restParts);
+      }
+    } else {
+      const parts = collectInlineParts(line, ctx);
+      inChevron = ctx.inChevron;
+      if (scanOpts.collectLines) {
+        linePartsList.push(parts);
+      }
+    }
+  }
+
+  return linePartsList;
+}
+
 /**
  * Transforms a Markdown document for the read-only Script Mirror pane (`Deva ⇄ IAST`)
  * while preserving Markdown structure, line count (for Scroll Sync), and excluded German blocks.
@@ -539,7 +712,7 @@ export async function transformMarkdownForScriptMirror(
 ): Promise<ScriptMirrorResult> {
   const resolvedDirection: ScriptMirrorResolvedDirection =
     options.direction === "auto"
-      ? detectScriptMirrorDirection(source)
+      ? detectScriptMirrorDirection(source, options.scope)
       : options.direction;
 
   const requestedLanguage = options.language ?? "sa";
@@ -556,7 +729,6 @@ export async function transformMarkdownForScriptMirror(
     };
   }
 
-  const lines = source.split("\n");
   const missingChunks = new Map<
     string,
     {
@@ -566,11 +738,10 @@ export async function transformMarkdownForScriptMirror(
     }
   >();
 
-  let currentChunkLanguage: TransliterationLanguage = resolvedLanguage;
-
   function queueChunk(
     chunk: string,
     dir: ScriptMirrorResolvedDirection,
+    lang: TransliterationLanguage,
   ): LinePart {
     if (!chunk) return chunk;
 
@@ -581,7 +752,6 @@ export async function transformMarkdownForScriptMirror(
 
     if (!hasConvertible) return chunk;
 
-    const lang = currentChunkLanguage;
     const cacheKey = `${lang}:${dir}:${chunk}`;
     const cached = getCachedChunk(cacheKey);
     if (cached !== undefined) {
@@ -594,147 +764,28 @@ export async function transformMarkdownForScriptMirror(
     return { cacheKey, chunk, dir, lang };
   }
 
-  let inFrontmatter = false;
-  let inCodeFence = false;
-  let codeFenceChar = "";
-  let codeFenceLen = 0;
-  let inMathBlock = false;
-  const containerStack: string[] = [];
-  let inChevron: ChevronState = null;
-
   // Phase 1: Collect line tokens synchronously
-  const linePartsList: LinePart[][] = [];
-
-  for (let idx = 0; idx < lines.length; idx++) {
-    const line = lines[idx];
-
-    // 1. YAML Frontmatter
-    if (idx === 0 && /^\s*---\s*$/.test(line)) {
-      inFrontmatter = true;
-      linePartsList.push([line]);
-      continue;
-    }
-    if (inFrontmatter) {
-      if (/^\s*(?:---|\.\.\.)\s*$/.test(line)) {
-        inFrontmatter = false;
+  const linePartsList = scanDocumentLines(source, {
+    scope: options.scope,
+    resolvedLanguage,
+    splitPrefix: resolvedDirection === "iast-to-deva",
+    collectLines: true,
+    onConvertibleSpan: (raw, out, activeLineLang) => {
+      if (resolvedDirection === "deva-to-iast") {
+        const runs = splitDevanagariRuns(raw);
+        for (const run of runs) {
+          if (run.isDevanagari) {
+            out.push(queueChunk(run.text, "deva-to-iast", activeLineLang));
+          } else {
+            out.push(run.text);
+          }
+        }
+        return;
       }
-      linePartsList.push([line]);
-      continue;
-    }
 
-    // 2. Fenced Code Blocks (``` / ~~~)
-    const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
-    if (fenceMatch) {
-      const char = fenceMatch[1][0];
-      const len = fenceMatch[1].length;
-      if (!inCodeFence) {
-        inCodeFence = true;
-        codeFenceChar = char;
-        codeFenceLen = len;
-        linePartsList.push([line]);
-        continue;
-      }
-      if (
-        char === codeFenceChar &&
-        len >= codeFenceLen &&
-        /^\s*(`{3,}|~{3,})\s*$/.test(line)
-      ) {
-        inCodeFence = false;
-        linePartsList.push([line]);
-        continue;
-      }
-    }
-    if (inCodeFence) {
-      linePartsList.push([line]);
-      continue;
-    }
-
-    // 3. Display Math Blocks ($$ ... $$)
-    if (/^\s*\$\$\s*$/.test(line)) {
-      inMathBlock = !inMathBlock;
-      linePartsList.push([line]);
-      continue;
-    }
-    if (inMathBlock) {
-      linePartsList.push([line]);
-      continue;
-    }
-
-    // 4. Block Container Fences (::: ... / :::)
-    if (/^\s*:{3,}\s*$/.test(line)) {
-      if (containerStack.length > 0) {
-        containerStack.pop();
-      }
-      inChevron = null;
-      linePartsList.push([line]);
-      continue;
-    }
-    const containerOpenMatch = line.match(/^\s*:{3,}\s*([a-zA-Z0-9_-]+)/);
-    if (containerOpenMatch) {
-      containerStack.push(containerOpenMatch[1].toLowerCase());
-      inChevron = null;
-      linePartsList.push([line]);
-      continue;
-    }
-
-    // Excluded German block (::: de ... :::)
-    if (containerStack.includes("de")) {
-      linePartsList.push([line]);
-      continue;
-    }
-
-    // Reset unclosed chevrons at heading section breaks
-    if (/^\s*#{1,6}\s+/.test(line)) {
-      inChevron = null;
-    }
-
-    // Non-content structural lines (horizontal rule, table separator, link ref definitions)
-    if (
-      /^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line) ||
-      /^\s*\|?(?=[\s|:-]*-)[\s:-]+\|[\s|:-]*$/.test(line) ||
-      /^\s*\[[^^\]]+\]:\s+\S.*$/.test(line)
-    ) {
-      linePartsList.push([line]);
-      continue;
-    }
-
-    const inExplicitScriptBlock = containerStack.some((name) =>
-      EXPLICIT_SCRIPT_CONTAINERS.has(name),
-    );
-    let activeLineLang: TransliterationLanguage = resolvedLanguage;
-    for (let k = containerStack.length - 1; k >= 0; k--) {
-      if (containerStack[k] === "hi") {
-        activeLineLang = "hi";
-        break;
-      }
-      if (containerStack[k] === "sa") {
-        activeLineLang = "sa";
-        break;
-      }
-    }
-    currentChunkLanguage = activeLineLang;
-    const isTableRow = /^\s*\|/.test(line);
-
-    const ctx: InlineScanContext = {
-      direction: resolvedDirection,
-      scope: options.scope,
-      inExplicitScriptBlock,
-      inChevron,
-      isTableRow,
-      queueChunk,
-    };
-
-    if (resolvedDirection === "iast-to-deva") {
-      const { prefix, rest } = splitLinePrefix(line);
-      const restParts = collectInlineParts(rest, ctx);
-      inChevron = ctx.inChevron;
-      linePartsList.push(prefix ? [prefix, ...restParts] : restParts);
-    } else {
-      const parts = collectInlineParts(line, ctx);
-      inChevron = ctx.inChevron;
-      linePartsList.push(parts);
-    }
-  }
+      out.push(queueChunk(raw, "iast-to-deva", activeLineLang));
+    },
+  });
 
   // Phase 2: Resolve all unique cache-miss chunks concurrently and keep local map + LRU
   const resolvedMap = new Map<string, string>();

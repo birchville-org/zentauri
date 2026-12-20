@@ -772,4 +772,60 @@ describe("App Component Integration", () => {
     await nextTick();
     expect(modal().attributes("data-open")).toBe("true");
   });
+
+  it("defaults Script Mirror scope to marked and handles wrap_script_chevrons menu event", async () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    try {
+      localStorage.setItem("zentauri-view-mode", "split");
+      localStorage.setItem("zentauri-preview-pane-mode", "script");
+      const wrapSelectionMock = vi.fn();
+      const MockEditor = defineComponent({
+        name: "Editor",
+        setup(_, { expose }) {
+          expose({
+            wrapSelection: wrapSelectionMock,
+          });
+          return () => h("div", { class: "mock-editor" });
+        },
+      });
+
+      const wrapper = mountApp({
+        global: {
+          stubs: {
+            Editor: MockEditor,
+            Preview: true,
+            Cheatsheet: true,
+            HelpSystem: true,
+            Settings: true,
+            SearchPanel: true,
+            OutlinePanel: true,
+            UpdateNotification: true,
+            StatusBar: true,
+            PdfDualViewer: true,
+            SynopticView: true,
+          },
+        },
+      });
+
+      expect((wrapper.vm as any).scriptMirrorScope).toBe("marked");
+      const markedBtn = wrapper.find('[data-testid="mirror-scope-marked"]');
+      expect(markedBtn.exists()).toBe(true);
+      expect(markedBtn.attributes("aria-pressed")).toBe("true");
+
+      await wrapper
+        .find('[data-testid="mirror-scope-document"]')
+        .trigger("click");
+      expect(localStorage.getItem("zentauri-script-mirror-scope-v2")).toBe(
+        "document",
+      );
+
+      const menuHandler = listeners["menu-event"];
+      expect(menuHandler).toBeDefined();
+      menuHandler({ payload: "wrap_script_chevrons" });
+      await nextTick();
+      expect(wrapSelectionMock).toHaveBeenCalledWith("《", "》");
+    } finally {
+      (window as any).__TAURI_INTERNALS__ = undefined;
+    }
+  });
 });

@@ -867,6 +867,20 @@ onMounted(() => {
             return true;
           },
         },
+        {
+          key: "Mod-Alt-s",
+          run: () => {
+            wrapSelection("《", "》");
+            return true;
+          },
+        },
+        {
+          key: "Mod-Alt-S",
+          run: () => {
+            wrapSelection("《", "》");
+            return true;
+          },
+        },
       ]),
       markdown({ base: markdownLanguage, codeLanguages: languages }),
       highlightSelectionMatches({

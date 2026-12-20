@@ -399,12 +399,13 @@ function processInlineScholarly(rawText: string, inTable = false): string {
 
     const matchedStr = match[0];
     if (match[1]) {
-      // Devanagari scholarly chevrons (inactive if no Devanagari characters inside)
+      // Scholarly chevrons: strip delimiters cleanly; apply Devanagari font + danda conversion only when Devanagari is present
       const sktMatch = matchedStr.match(/^[⟪《]([^⟫⟩》]+)[⟫⟩》](\s*\|\|?)?$/);
       if (sktMatch) {
         let content = sktMatch[1];
         if (!hasDevanagari(content)) {
-          result += escapeTypst(matchedStr);
+          const pipeOutside = sktMatch[2] ?? "";
+          result += escapeTypst(`${content}${pipeOutside}`);
         } else {
           const pipeOutside = sktMatch[2];
           let danda = "";

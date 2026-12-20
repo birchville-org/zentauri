@@ -119,9 +119,24 @@ describe("typstConverter math handling", () => {
       expect(multiParaTypst).toContain("यह आभा है।");
       expect(multiParaTypst).toContain("वह बोलती है।");
 
-      const nonDevaTypst = convertMarkdownToTypst("Latein: 《rāmaḥ》");
-      expect(nonDevaTypst).toContain("《rāmaḥ》");
+      const nonDevaTypst = convertMarkdownToTypst(
+        "Latein: 《rāmaḥ》 und 《rāmaḥ ||》 sowie 《**Chandas**》",
+      );
+      expect(nonDevaTypst).not.toContain("《");
+      expect(nonDevaTypst).not.toContain("》");
+      expect(nonDevaTypst).toContain(
+        "Latein: rāmaḥ und rāmaḥ || sowie *Chandas*",
+      );
       expect(nonDevaTypst).not.toContain('fill: rgb("#b22222")');
+      expect(nonDevaTypst).not.toContain("॥");
+
+      const nonDevaMultiParaTypst = convertMarkdownToTypst(
+        "《Absatz 1\n\nAbsatz 2》",
+      );
+      expect(nonDevaMultiParaTypst).not.toContain("《");
+      expect(nonDevaMultiParaTypst).not.toContain("》");
+      expect(nonDevaMultiParaTypst).toContain("Absatz 1\n\nAbsatz 2");
+      expect(nonDevaMultiParaTypst).not.toContain('fill: rgb("#b22222")');
 
       const mixedTypst = convertMarkdownToTypst("《यह (Abha) है।》");
       expect(mixedTypst).not.toContain("《");

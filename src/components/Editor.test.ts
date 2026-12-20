@@ -279,4 +279,37 @@ describe("Editor Component - repeatLastCommand", () => {
 
     wrapper.unmount();
   });
+
+  it("wraps and unwraps IAST/Devanagari chevrons via Mod+Alt+S shortcut", () => {
+    const wrapper = mount(Editor, {
+      props: {
+        modelValue: "Das Metrum Chandas hier",
+      },
+      attachTo: document.body,
+    });
+
+    const vm = wrapper.vm as any;
+    const cmContent = wrapper.find(".cm-content").element;
+    const isMac = /Mac/.test(navigator.platform);
+    const shortcutInit: KeyboardEventInit = {
+      key: "s",
+      code: "KeyS",
+      altKey: true,
+      metaKey: isMac,
+      ctrlKey: !isMac,
+      bubbles: true,
+      cancelable: true,
+    };
+
+    // Select "Chandas" (11..18) and press Mod+Alt+S
+    vm.setSelection(11, 18);
+    cmContent.dispatchEvent(new KeyboardEvent("keydown", shortcutInit));
+    expect(vm.getText()).toBe("Das Metrum 《Chandas》 hier");
+
+    // Press Mod+Alt+S again -> toggles off cleanly
+    cmContent.dispatchEvent(new KeyboardEvent("keydown", shortcutInit));
+    expect(vm.getText()).toBe("Das Metrum Chandas hier");
+
+    wrapper.unmount();
+  });
 });

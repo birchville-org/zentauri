@@ -253,12 +253,12 @@ const boxSnippets = [
 
 <template>
   <div
-    class="relative flex-none flex items-center justify-between gap-1.5 px-2 py-1 bg-app-bg-secondary border-b border-app-border text-xs select-none overflow-visible"
+    class="editor-ribbon relative z-20 flex-none flex flex-wrap items-center justify-between gap-1.5 px-2 py-1 bg-app-bg-secondary border-b border-app-border text-xs select-none min-w-0 overflow-visible"
     role="toolbar"
     aria-label="Editor Formatting Ribbon"
   >
     <!-- Left Ribbon Tool Groups -->
-    <div class="flex items-center gap-1 min-w-0 flex-1 overflow-x-auto py-0.5">
+    <div class="ribbon-format-group flex items-center gap-1 min-w-0 flex-1 overflow-x-auto py-0.5">
       <!-- Group 0: Undo & Redo/Repeat (Word-Style 2 Buttons) -->
       <div class="flex items-center gap-0.5 shrink-0 bg-app-bg rounded p-0.5 border border-app-border/60">
         <!-- Undo Button (Runder Rückwärts-Pfeil) -->
@@ -436,7 +436,7 @@ const boxSnippets = [
     </div>
 
     <!-- Right Ribbon: Syntax Catalog Popover, Sanskrit Tools & Transliteration Toggles -->
-    <div class="flex items-center gap-1 shrink-0 ml-auto pl-1 border-l border-app-border/60">
+    <div class="ribbon-scholarly-group flex items-center gap-1">
       <!-- Fixed Compact Syntax Catalog Popover -->
       <div ref="catalogTriggerRef" class="relative shrink-0">
         <button
@@ -451,14 +451,14 @@ const boxSnippets = [
           :class="isCatalogOpen ? 'border-amber-500 text-amber-700 dark:text-amber-400' : ''"
         >
           <span>+ Syntax</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="isCatalogOpen ? 'rotate-180' : ''">
+          <svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="transition-transform" :class="isCatalogOpen ? 'rotate-180' : ''" aria-hidden="true">
             <polyline points="6 9 12 15 18 9"/>
           </svg>
         </button>
 
         <div
           v-if="isCatalogOpen"
-          class="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-lg border border-app-border bg-app-bg shadow-xl overflow-hidden flex flex-col"
+          class="ribbon-catalog-popover absolute top-full mt-1.5 z-50 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-app-border bg-app-bg shadow-xl overflow-hidden flex flex-col"
         >
           <div class="p-1.5 border-b border-app-border bg-app-bg-secondary">
             <input
@@ -512,16 +512,17 @@ const boxSnippets = [
         </div>
       </div>
 
-      <div class="w-px h-4 bg-app-border shrink-0 mx-0.5"></div>
+      <div class="ribbon-scholarly-sep w-px h-4 bg-app-border shrink-0 mx-0.5" aria-hidden="true"></div>
 
       <!-- Sanskrit Chevrons & Inline Directives (Always visible, unclipped) -->
       <div class="flex items-center gap-0.5 bg-app-bg rounded p-0.5 border border-app-border/60 shrink-0">
         <button
           type="button"
           @mousedown.prevent
-          @click="insert('《', '》', '《Skt》', 'Sanskrit Citation (《...》)')"
-          title="Sanskrit Chevron (《...》)"
-          class="h-6 px-1.5 rounded hover:bg-app-bg-hover text-red-600 dark:text-red-400 font-bold text-xs transition-colors whitespace-nowrap shrink-0"
+          @click="insert('《', '》', '《Skt》', 'Sanskrit / IAST Chevron (《...》)')"
+          aria-label="Script-Klammer einfügen (《...》)"
+          title="Sanskrit / IAST Chevron (《...》) · ⌥⌘S / Ctrl+Alt+S"
+          class="h-6 px-1.5 rounded hover:bg-app-bg-hover text-red-600 dark:text-red-400 font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           《Skt》
         </button>
@@ -545,7 +546,7 @@ const boxSnippets = [
         </button>
       </div>
 
-      <div class="w-px h-4 bg-app-border shrink-0 mx-0.5"></div>
+      <div class="ribbon-scholarly-sep w-px h-4 bg-app-border shrink-0 mx-0.5" aria-hidden="true"></div>
 
       <!-- Transliteration Toggles -->
       <button
@@ -576,3 +577,55 @@ const boxSnippets = [
     </div>
   </div>
 </template>
+
+<style scoped>
+.editor-ribbon {
+  container: editor-ribbon / inline-size;
+}
+
+.ribbon-format-group {
+  scrollbar-width: none;
+}
+
+.ribbon-scholarly-group {
+  border-left: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+  padding-left: 0.25rem;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.ribbon-catalog-popover {
+  right: 0;
+  left: auto;
+}
+
+@container editor-ribbon (max-width: 639px) {
+  .ribbon-scholarly-group {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    border-left: 0;
+    border-top: 1px solid color-mix(in srgb, var(--app-border) 60%, transparent);
+    padding-left: 0;
+    padding-top: 0.25rem;
+    margin-left: 0;
+  }
+
+  .ribbon-catalog-popover {
+    left: 0;
+    right: auto;
+  }
+}
+
+@container editor-ribbon (max-width: 479px) {
+  .ribbon-scholarly-sep {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .editor-ribbon button {
+    min-block-size: 36px;
+    min-inline-size: 36px;
+  }
+}
+</style>
