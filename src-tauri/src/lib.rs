@@ -752,40 +752,7 @@ pub fn validate_export_destination(destination_path: &str) -> Result<std::path::
     if !destination_path.to_lowercase().ends_with(".pdf") {
         return Err("Destination path must have a .pdf extension".to_string());
     }
-    let dest_path = std::path::Path::new(destination_path);
-    if is_protected_system_destination(dest_path) {
-        return Err("Cannot write PDF to protected system or root directory".to_string());
-    }
-
-    // Guard against sensitive configuration directories
-    if contains_sensitive_component(dest_path) {
-        return Err("Access to sensitive directory or file denied".to_string());
-    }
-
-    if let Some(parent) = dest_path.parent() {
-        if !parent.as_os_str().is_empty() {
-            if !parent.exists() {
-                return Err("Destination directory does not exist".to_string());
-            }
-            if let Ok(canon_parent) = parent.canonicalize() {
-                if is_protected_system_destination(&canon_parent) {
-                    return Err("Cannot write to protected system directory".to_string());
-                }
-            } else if is_protected_system_destination(parent) {
-                return Err("Cannot write to protected system directory".to_string());
-            }
-        }
-    }
-
-    if dest_path.exists() {
-        if let Ok(canon) = dest_path.canonicalize() {
-            if is_protected_system_destination(&canon) {
-                return Err("Cannot overwrite protected system path".to_string());
-            }
-        }
-    }
-
-    Ok(dest_path.to_path_buf())
+    validate_save_destination(destination_path)
 }
 
 pub fn validate_save_destination(destination_path: &str) -> Result<std::path::PathBuf, String> {
@@ -922,26 +889,35 @@ pub fn save_file_atomic_impl(path: &str, content: &str) -> Result<(), String> {
     write_bytes_atomic(&resolved, content.as_bytes())
 }
 
+fn authorize_write_destination(
+    app: &tauri::AppHandle,
+    raw_path: &Path,
+    resolved: &Path,
+) -> Result<(), String> {
+    let is_symlink = std::fs::symlink_metadata(raw_path)
+        .map(|m| m.file_type().is_symlink())
+        .unwrap_or(false);
+
+    let in_workspace = is_within_registered_workspace(resolved);
+    let scope = app.fs_scope();
+    let in_scope = if is_symlink {
+        scope.is_allowed(resolved)
+    } else {
+        scope.is_allowed(resolved) || scope.is_allowed(raw_path)
+    };
+
+    if !is_save_authorized(in_workspace, in_scope) {
+        return Err("Save destination is outside authorized workspaces and file scope".to_string());
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
 async fn save_file_atomic(app: tauri::AppHandle, path: String, content: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let resolved = validate_save_destination(&path)?;
-        let raw_path = Path::new(&path);
-        let is_symlink = std::fs::symlink_metadata(raw_path)
-            .map(|m| m.file_type().is_symlink())
-            .unwrap_or(false);
-
-        let in_workspace = is_within_registered_workspace(&resolved);
-        let scope = app.fs_scope();
-        let in_scope = if is_symlink {
-            scope.is_allowed(&resolved)
-        } else {
-            scope.is_allowed(&resolved) || scope.is_allowed(raw_path)
-        };
-
-        if !is_save_authorized(in_workspace, in_scope) {
-            return Err("Save destination is outside authorized workspaces and file scope".to_string());
-        }
+        authorize_write_destination(&app, Path::new(&path), &resolved)?;
 
         write_bytes_atomic(&resolved, content.as_bytes())
     })
@@ -950,11 +926,16 @@ async fn save_file_atomic(app: tauri::AppHandle, path: String, content: String) 
 }
 
 #[tauri::command]
-async fn export_pdf(typst_markup: String, destination_path: String) -> Result<(), String> {
+async fn export_pdf(
+    app: tauri::AppHandle,
+    typst_markup: String,
+    destination_path: String,
+) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         use typst_as_lib::TypstEngine;
 
         let dest_path = validate_export_destination(&destination_path)?;
+        authorize_write_destination(&app, Path::new(&destination_path), &dest_path)?;
 
         // Build the engine with system and embedded fonts and the provided markup
         let engine = TypstEngine::builder()

@@ -228,6 +228,30 @@ fn test_export_pdf_validation_rules() {
     if std::path::Path::new("/tmp").is_dir() {
         let tmp_direct = validate_export_destination("/tmp/linux_valid_export.pdf");
         assert!(tmp_direct.is_ok(), "/tmp direct export must be allowed on unix: {:?}", tmp_direct);
+
+        // 6. Reject parent traversal and symlink escapes for PDF exports
+        assert!(validate_export_destination("/tmp/../tmp/traversal.pdf").is_err());
+
+        let symlink_dir = std::env::temp_dir().join("zentauri_test_pdf_symlink");
+        let _ = fs::remove_dir_all(&symlink_dir);
+        fs::create_dir_all(&symlink_dir).unwrap();
+
+        let escape_pdf = symlink_dir.join("escape.pdf");
+        std::os::unix::fs::symlink("/etc/hosts", &escape_pdf).unwrap();
+        assert!(
+            validate_export_destination(escape_pdf.to_str().unwrap()).is_err(),
+            "PDF export through symlink to /etc must be rejected"
+        );
+
+        let real_pdf = symlink_dir.join("real_export.pdf");
+        fs::write(&real_pdf, b"%PDF-1.4").unwrap();
+        let safe_pdf_link = symlink_dir.join("alias.pdf");
+        std::os::unix::fs::symlink(&real_pdf, &safe_pdf_link).unwrap();
+        let resolved = validate_export_destination(safe_pdf_link.to_str().unwrap())
+            .expect("Benign PDF symlink must resolve to target file");
+        assert_eq!(resolved, real_pdf.canonicalize().unwrap());
+
+        let _ = fs::remove_dir_all(&symlink_dir);
     }
 }
 

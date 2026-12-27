@@ -92,7 +92,7 @@ Ein reines OS-Tastaturlayout zwingt zu ständigen Unterbrechungen des Schreibflu
    - Tastatur-Shortcuts `⌥⌘D` (IAST ⇄ Devanāgarī), `⌥⌘H` (Harvard-Kyoto ⇄ Devanāgarī) und `⌥⌘S` (`《...》`-Klammerung), Header-Buttons sowie schreibgeschützter Script-Spiegel (`Deva ⇄ IAST` mit Standard-Scope `《...》 / Blöcke` in Modus 1) für bestehende Dokumente und Korpus-Importe.
 
 > [!NOTE]
-> **Kompatibilität mit OS-Tastaturlayouts (inkl. lokalem `IAST CH`):** Das Hybridkonzept schränkt installierte OS-Layouts (z. B. `IAST CH`, EasyUnicode, Mac Option-IAST) nicht ein. Da Stufe 1 als Zielformat NFC-Unicode (IAST/Devanāgarī) nutzt, werden vom Betriebssystem gesendete Diakritika nativ in den Editor übernommen. Die App-Compose-Schicht (`sanskrit-compose.ts`) richtet sich primär an Benutzer ohne angepasstes IAST-OS-Layout und bleibt in den Einstellungen abschaltbar (sinnvolle spätere Härtung: Unterdrückung von Fehltriggern bei Dateiendungen/URLs wie `.md`/`.html` sowie 1-Schritt-`Backspace`-Undo).
+> **Kompatibilität mit OS-Tastaturlayouts (inkl. lokalem `IAST CH`):** Das Hybridkonzept schränkt installierte OS-Layouts (z. B. `IAST CH`, EasyUnicode, Mac Option-IAST) nicht ein. Da Stufe 1 als Zielformat NFC-Unicode (IAST/Devanāgarī) nutzt, werden vom Betriebssystem gesendete Diakritika nativ in den Editor übernommen. Die App-Compose-Schicht (`sanskrit-compose.ts`) richtet sich primär an Benutzer ohne angepasstes IAST-OS-Layout und bleibt in den Einstellungen abschaltbar (URLs, Markdown-Links, Dateipfade, HTML-Tags sowie `--`/`..` sind bereits geschützt; offen bleiben isolierte Dateiendungen im freien Fliesstext wie `readme.md` sowie 1-Schritt-`Backspace`-Undo).
 
 ---
 

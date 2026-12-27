@@ -32,7 +32,7 @@ This document tracks deployed milestones, architectural plans, and features park
 | **TEI-P5 Export (Mode 2)** | 📋 **Backlog / Conceived** | v2.4.0+ | Automated Rust compilation from `book.json` Master-JSON to TEI-P5 XML and Typst-PDF |
 | **PDF -> Markdown Ingest** | 📋 **Backlog / Conceived** | v2.4.0+ | Dedicated text-PDF conversion into a new `.md` editor tab (File menu, Dual Viewer & context menu) |
 | **Git Integration** | 📋 **Backlog** | v2.4.0+ | Centrally toggleable Git features, provider test, status/diff/history, local commits without auto-push |
-| **Core Architecture Hardening (Tolaria Patterns)** | 📋 **Backlog** | v2.4.0+ | Atomic save, Rust module split, frontend composables, native app config & Command Palette |
+| **Core Architecture Hardening (Tolaria Patterns)** | ✅ **Stage 1 implemented** / 📋 **Stages 2–3 Backlog** | v2.4.0+ | Stage 1 (atomic save, `prevent-default`, fullscreen `Escape`) active; Rust module split, composables, app config & Command Palette open |
 | **QA Reference Dual-Pane** | 📋 **Backlog / Parked (v1.3.0)** | Backlog | Text-based dual-pane comparison (parked in v1.3.0 in favor of Mode 3: Dual PDF QA) |
 
 ---

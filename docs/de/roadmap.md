@@ -32,7 +32,7 @@ Dieses Dokument erfasst umgesetzte Meilensteine, geplante Ausbau-Features und zu
 | **TEI-P5-Export (Modus 2)** | 📋 **Backlog / Konzipiert** | v2.4.0+ | Automatisierte Rust-Kompilierung von `book.json` Master-JSON nach TEI-P5 XML und Typst-PDF |
 | **PDF -> Markdown Ingest** | 📋 **Backlog / Konzipiert** | v2.4.0+ | Gezielte Konvertierung von Text-PDFs in einen neuen `.md`-Editor-Tab (File-Menü, Dual-Viewer & Kontextmenü) |
 | **Git-Integration** | 📋 **Backlog** | v2.4.0+ | Abschaltbare Git-Funktionen, Provider-Test, Status/Diff/Verlauf, lokale Commits ohne Auto-Push |
-| **Architektur-Härtung (Tolaria-Patterns)** | 📋 **Backlog** | v2.4.0+ | Atomares Speichern, Backend-Module, Frontend-Composables, native App-Config & Command Palette |
+| **Architektur-Härtung (Tolaria-Patterns)** | ✅ **Stufe 1 umgesetzt** / 📋 **Stufen 2–3 Backlog** | v2.4.0+ | Stufe 1 (atomares Speichern, `prevent-default`, Vollbild-`Escape`) aktiv; Rust-Module, Composables, App-Config & Command Palette offen |
 | **QA Reference Dual-Pane** | 📋 **Backlog / Pausiert (v1.3.0)** | Backlog | Textbasierter 2-Spalten-Vergleich (in v1.3.0 zugunsten von Modus 3: Dual PDF QA zurückgestellt) |
 
 ---
