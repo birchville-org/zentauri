@@ -16,6 +16,10 @@ import { EditorView, keymap, lineNumbers } from "@codemirror/view";
 import { vim } from "@replit/codemirror-vim";
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { adjustContainerNesting } from "../lib/auto-repair";
+import {
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
 import { directiveGuidelines } from "../lib/editor-extensions/directive-guidelines";
 import { livePreviewExtension } from "../lib/editor-extensions/live-preview";
 import { sanskritComposeExtension } from "../lib/editor-extensions/sanskrit-compose";
@@ -975,7 +979,31 @@ onMounted(() => {
   });
   scroller.addEventListener("touchstart", handleInteraction, { passive: true });
   scroller.addEventListener("keydown", handleInteraction, { passive: true });
+
+  isEditorFocused.value = view.hasFocus;
+  handleFocusIn = () => {
+    isEditorFocused.value = true;
+  };
+  handleFocusOut = (e: FocusEvent) => {
+    const nextTarget = e.relatedTarget as Node | null;
+    if (nextTarget && view?.dom.contains(nextTarget)) return;
+    isEditorFocused.value = false;
+  };
+  view.dom.addEventListener("focusin", handleFocusIn);
+  view.dom.addEventListener("focusout", handleFocusOut);
 });
+
+const isEditorFocused = ref(false);
+let handleFocusIn: (() => void) | null = null;
+let handleFocusOut: ((e: FocusEvent) => void) | null = null;
+
+watch(
+  () => isEditorFocused.value && props.vimMode,
+  (active) => {
+    setDismissableSurface("editor-vim", active);
+  },
+  { immediate: true },
+);
 
 watch(
   () => props.modelValue,
@@ -1044,8 +1072,15 @@ watch(
 );
 
 onBeforeUnmount(() => {
+  releaseDismissableSurface("editor-vim");
   clearProgrammaticScrollLock();
   if (view) {
+    if (handleFocusIn) {
+      view.dom.removeEventListener("focusin", handleFocusIn);
+    }
+    if (handleFocusOut) {
+      view.dom.removeEventListener("focusout", handleFocusOut);
+    }
     const scroller = view.scrollDOM;
     scroller.removeEventListener("scroll", handleScroll);
     scroller.removeEventListener("wheel", handleInteraction);

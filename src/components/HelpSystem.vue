@@ -52,6 +52,7 @@ function handleOpenUrl(url: string) {
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && props.isOpen) {
+    e.preventDefault();
     emit("close");
   }
 }

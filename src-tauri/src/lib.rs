@@ -1,5 +1,6 @@
 pub mod db;
 pub mod hindi_transliteration;
+pub mod macos_escape;
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone)]
 pub struct FileItemNode {
@@ -25,6 +26,27 @@ fn register_workspace_root(path: &Path) {
     if let Ok(mut set) = KNOWN_WORKSPACES.lock() {
         set.insert(path.to_path_buf());
     }
+}
+
+pub fn contains_sensitive_component(path: &Path) -> bool {
+    for component in path.components() {
+        let lower = component.as_os_str().to_string_lossy().to_lowercase();
+        if matches!(
+            lower.as_str(),
+            ".ssh"
+                | ".gnupg"
+                | ".aws"
+                | ".bashrc"
+                | ".zshrc"
+                | ".profile"
+                | ".bash_profile"
+                | ".zprofile"
+                | ".netrc"
+        ) {
+            return true;
+        }
+    }
+    false
 }
 
 fn is_system_or_user_root(path: &Path) -> bool {
@@ -56,16 +78,8 @@ fn is_system_or_user_root(path: &Path) -> bool {
         }
     }
 
-    for part in &parts {
-        if *part == ".ssh"
-            || *part == ".gnupg"
-            || *part == ".aws"
-            || *part == ".bashrc"
-            || *part == ".zshrc"
-            || *part == ".profile"
-        {
-            return true;
-        }
+    if contains_sensitive_component(path) {
+        return true;
     }
 
     false
@@ -89,6 +103,30 @@ fn is_within_known_workspace(target: &Path) -> bool {
         }
     }
     false
+}
+
+fn is_within_registered_workspace(target: &Path) -> bool {
+    let target_canon = target.canonicalize().unwrap_or_else(|_| target.to_path_buf());
+    if is_system_or_user_root(&target_canon) {
+        return false;
+    }
+
+    if let Ok(set) = KNOWN_WORKSPACES.lock() {
+        if set.is_empty() {
+            return false;
+        }
+        for root in set.iter() {
+            let root_canon = root.canonicalize().unwrap_or_else(|_| root.clone());
+            if target_canon.starts_with(&root_canon) {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+pub fn is_save_authorized(in_registered_workspace: bool, in_fs_scope: bool) -> bool {
+    in_registered_workspace || in_fs_scope
 }
 
 fn find_workspace_root(start_path: &str) -> PathBuf {
@@ -250,8 +288,10 @@ fn move_file_item(source_path: &str, target_dir_path: &str) -> Result<String, St
 }
 
 #[tauri::command]
-fn duplicate_file_item(source_path: &str) -> Result<String, String> {
-    duplicate_file_item_impl(source_path)
+fn duplicate_file_item(app: tauri::AppHandle, source_path: &str) -> Result<String, String> {
+    let dest_str = duplicate_file_item_impl(source_path)?;
+    let _ = app.fs_scope().allow_file(Path::new(&dest_str));
+    Ok(dest_str)
 }
 
 pub fn duplicate_file_item_impl(source_path: &str) -> Result<String, String> {
@@ -496,9 +536,11 @@ fn watch_workspaces(
                     .paths
                     .into_iter()
                     .filter_map(|p| {
+                        let file_name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
                         let s = p.to_string_lossy().to_string();
                         let norm = s.replace('\\', "/");
-                        if norm.contains("/.git/")
+                        if file_name.starts_with(".zentauri-tmp-")
+                            || norm.contains("/.git/")
                             || norm.ends_with("/.git")
                             || norm.contains("/.DS_Store")
                             || norm.contains("/node_modules/")
@@ -530,6 +572,10 @@ fn watch_workspaces(
     for p_str in paths {
         let path = std::path::Path::new(&p_str);
         if path.exists() && path.is_dir() {
+            if !is_system_or_user_root(path) {
+                register_workspace_root(path);
+                let _ = app.fs_scope().allow_directory(path, true);
+            }
             let _ = watcher.watch(path, RecursiveMode::Recursive);
         }
     }
@@ -559,8 +605,12 @@ fn get_valid_cwd() -> Option<PathBuf> {
 }
 
 #[tauri::command]
-fn get_app_cwd() -> Option<String> {
-    get_valid_cwd().map(|p| p.to_string_lossy().to_string())
+fn get_app_cwd(app: tauri::AppHandle) -> Option<String> {
+    get_valid_cwd().map(|p| {
+        register_workspace_root(&p);
+        let _ = app.fs_scope().allow_directory(&p, true);
+        p.to_string_lossy().to_string()
+    })
 }
 
 #[tauri::command]
@@ -598,8 +648,12 @@ fn load_custom_stylesheet(app: tauri::AppHandle) -> Result<CustomStylesheetResul
 }
 
 pub fn is_protected_system_destination(path: &std::path::Path) -> bool {
-    let norm = path.to_string_lossy().replace('\\', "/");
-    let norm_lower = norm.trim_end_matches('/').to_lowercase();
+    let raw_norm = path.to_string_lossy().replace('\\', "/");
+    let stripped = raw_norm
+        .strip_prefix("//?/UNC/")
+        .or_else(|| raw_norm.strip_prefix("//?/"))
+        .unwrap_or(&raw_norm);
+    let norm_lower = stripped.trim_end_matches('/').to_lowercase();
 
     if norm_lower.is_empty() || norm_lower == "/" || (norm_lower.len() == 2 && norm_lower.ends_with(':')) {
         return true;
@@ -608,6 +662,22 @@ pub fn is_protected_system_destination(path: &std::path::Path) -> bool {
     let parts: Vec<&str> = norm_lower.split('/').filter(|s| !s.is_empty()).collect();
     if parts.is_empty() {
         return true;
+    }
+
+    // Windows drive-letter system directories (C:\Windows, C:\Program Files, etc.)
+    if parts[0].ends_with(':') {
+        if parts.len() <= 1 {
+            return true;
+        }
+        let second = parts[1];
+        if second == "windows"
+            || second == "program files"
+            || second == "program files (x86)"
+            || second == "programdata"
+        {
+            return true;
+        }
+        return false;
     }
 
     // Direct root file, e.g. /evil.pdf, or root directory (except standard /tmp directory)
@@ -620,7 +690,7 @@ pub fn is_protected_system_destination(path: &std::path::Path) -> bool {
 
     let first = parts[0];
 
-    // Protected top-level system paths where users should not write PDFs
+    // Protected top-level system paths where users should not write files
     let system_roots = [
         "system", "bin", "sbin", "usr", "etc", "dev", "proc", "sys", "opt", "library", "applications",
     ];
@@ -628,16 +698,21 @@ pub fn is_protected_system_destination(path: &std::path::Path) -> bool {
         return true;
     }
 
-    // For /private: /private/etc, /private/var/root, etc. are protected, but /private/var/folders or /private/tmp are temp areas
+    // For /private: /private/etc and non-temp /private/var subdirs (like /private/var/root, log, db) are protected;
+    // /private/tmp, /private/var/tmp, and /private/var/folders are temp areas.
     if first == "private" {
         if parts.len() >= 2 {
             let second = parts[1];
-            if second == "etc" || (second == "var" && parts.len() >= 3 && parts[2] == "root") {
+            if second == "tmp" {
+                return false;
+            }
+            if second == "var" {
+                if parts.len() >= 3 && (parts[2] == "folders" || parts[2] == "tmp") {
+                    return false;
+                }
                 return true;
             }
-            if second != "tmp" && second != "var" {
-                return true;
-            }
+            return true;
         } else {
             return true;
         }
@@ -683,11 +758,8 @@ pub fn validate_export_destination(destination_path: &str) -> Result<std::path::
     }
 
     // Guard against sensitive configuration directories
-    for component in dest_path.components() {
-        let s = component.as_os_str().to_string_lossy();
-        if s == ".ssh" || s == ".gnupg" || s == ".bashrc" || s == ".zshrc" || s == ".profile" {
-            return Err("Access to sensitive directory or file denied".to_string());
-        }
+    if contains_sensitive_component(dest_path) {
+        return Err("Access to sensitive directory or file denied".to_string());
     }
 
     if let Some(parent) = dest_path.parent() {
@@ -716,10 +788,170 @@ pub fn validate_export_destination(destination_path: &str) -> Result<std::path::
     Ok(dest_path.to_path_buf())
 }
 
+pub fn validate_save_destination(destination_path: &str) -> Result<std::path::PathBuf, String> {
+    if destination_path.trim().is_empty() {
+        return Err("Invalid save destination: path is empty".to_string());
+    }
+    if destination_path.contains('\0') {
+        return Err("Invalid save destination: contains null byte".to_string());
+    }
+
+    let dest_path = std::path::Path::new(destination_path);
+    if !dest_path.is_absolute() {
+        return Err("Invalid save destination: path must be absolute".to_string());
+    }
+
+    for component in dest_path.components() {
+        if matches!(component, std::path::Component::ParentDir) {
+            return Err("Invalid save destination: parent directory traversal ('..') is not allowed".to_string());
+        }
+    }
+
+    if is_protected_system_destination(dest_path) {
+        return Err("Cannot write file to protected system or root directory".to_string());
+    }
+    if contains_sensitive_component(dest_path) {
+        return Err("Access to sensitive directory or file denied".to_string());
+    }
+
+    let file_name = dest_path
+        .file_name()
+        .ok_or_else(|| "Invalid save destination: missing file name".to_string())?;
+    let file_name_str = file_name.to_string_lossy();
+    if file_name_str == "." || file_name_str == ".." {
+        return Err("Invalid save destination: invalid file name".to_string());
+    }
+
+    let parent = dest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| "Invalid save destination: missing parent directory".to_string())?;
+    if !parent.exists() || !parent.is_dir() {
+        return Err("Destination directory does not exist".to_string());
+    }
+
+    let canon_parent = parent
+        .canonicalize()
+        .map_err(|e| format!("Failed to resolve destination directory: {}", e))?;
+    if is_protected_system_destination(&canon_parent) {
+        return Err("Cannot write file to protected system directory".to_string());
+    }
+    if contains_sensitive_component(&canon_parent) {
+        return Err("Access to sensitive parent directory denied".to_string());
+    }
+
+    let resolved_target = canon_parent.join(file_name);
+    if is_protected_system_destination(&resolved_target) {
+        return Err("Cannot write file to protected system or root path".to_string());
+    }
+    if contains_sensitive_component(&resolved_target) {
+        return Err("Access to sensitive directory or file denied".to_string());
+    }
+
+    if let Ok(meta) = std::fs::symlink_metadata(&resolved_target) {
+        if meta.is_dir() {
+            return Err("Cannot overwrite a directory".to_string());
+        }
+        if meta.file_type().is_symlink() {
+            let real_target = resolved_target
+                .canonicalize()
+                .map_err(|e| format!("Failed to resolve target symlink: {}", e))?;
+            if real_target.is_dir() {
+                return Err("Cannot overwrite a directory".to_string());
+            }
+            if is_protected_system_destination(&real_target) {
+                return Err("Cannot write through symlink to protected system path".to_string());
+            }
+            if contains_sensitive_component(&real_target) {
+                return Err("Cannot write through symlink to sensitive directory or file".to_string());
+            }
+            if let Some(real_parent) = real_target.parent() {
+                if is_protected_system_destination(real_parent) || contains_sensitive_component(real_parent) {
+                    return Err("Cannot write through symlink to protected or sensitive directory".to_string());
+                }
+            }
+            return Ok(real_target);
+        }
+    }
+
+    Ok(resolved_target)
+}
+
+pub fn write_bytes_atomic(dest_path: &std::path::Path, bytes: &[u8]) -> Result<(), String> {
+    use std::io::Write;
+
+    let parent = dest_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or_else(|| "Invalid destination parent directory".to_string())?;
+    let existing_perms = std::fs::metadata(dest_path).ok().map(|m| m.permissions());
+
+    let mut tmp = tempfile::Builder::new()
+        .prefix(".zentauri-tmp-")
+        .tempfile_in(parent)
+        .map_err(|e| format!("Failed to create temporary file: {}", e))?;
+
+    tmp.write_all(bytes)
+        .map_err(|e| format!("Failed to write temporary file: {}", e))?;
+    tmp.flush()
+        .map_err(|e| format!("Failed to flush temporary file: {}", e))?;
+    tmp.as_file()
+        .sync_all()
+        .map_err(|e| format!("Failed to sync temporary file: {}", e))?;
+
+    if let Some(perms) = existing_perms {
+        let _ = tmp.as_file().set_permissions(perms);
+    } else {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = tmp
+                .as_file()
+                .set_permissions(std::fs::Permissions::from_mode(0o644));
+        }
+    }
+
+    tmp.persist(dest_path)
+        .map_err(|e| format!("Failed to atomically replace target file: {}", e.error))?;
+
+    Ok(())
+}
+
+pub fn save_file_atomic_impl(path: &str, content: &str) -> Result<(), String> {
+    let resolved = validate_save_destination(path)?;
+    write_bytes_atomic(&resolved, content.as_bytes())
+}
+
+#[tauri::command]
+async fn save_file_atomic(app: tauri::AppHandle, path: String, content: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let resolved = validate_save_destination(&path)?;
+        let raw_path = Path::new(&path);
+        let is_symlink = std::fs::symlink_metadata(raw_path)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false);
+
+        let in_workspace = is_within_registered_workspace(&resolved);
+        let scope = app.fs_scope();
+        let in_scope = if is_symlink {
+            scope.is_allowed(&resolved)
+        } else {
+            scope.is_allowed(&resolved) || scope.is_allowed(raw_path)
+        };
+
+        if !is_save_authorized(in_workspace, in_scope) {
+            return Err("Save destination is outside authorized workspaces and file scope".to_string());
+        }
+
+        write_bytes_atomic(&resolved, content.as_bytes())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn export_pdf(typst_markup: String, destination_path: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
-        use std::fs;
         use typst_as_lib::TypstEngine;
 
         let dest_path = validate_export_destination(&destination_path)?;
@@ -739,9 +971,9 @@ async fn export_pdf(typst_markup: String, destination_path: String) -> Result<()
         let options = typst_pdf::PdfOptions::default();
         let pdf = typst_pdf::pdf(&doc, &options)
             .map_err(|e| format!("PDF generation failed: {:?}", e))?;
-            
-        fs::write(&dest_path, pdf).map_err(|e| format!("Failed to write PDF: {}", e))?;
-        
+
+        write_bytes_atomic(&dest_path, &pdf).map_err(|e| format!("Failed to write PDF: {}", e))?;
+
         Ok(())
     })
     .await
@@ -1073,12 +1305,51 @@ fn trigger_graceful_quit(app_handle: &tauri::AppHandle) {
     }
 }
 
+#[tauri::command]
+fn set_macos_escape_intercept(active: bool) {
+    macos_escape::set_dismissable_surface_active(active);
+}
+
+pub fn prevent_default_flags(is_debug: bool) -> tauri_plugin_prevent_default::Flags {
+    use tauri_plugin_prevent_default::Flags;
+
+    let mut flags = Flags::CARET_BROWSING | Flags::DOWNLOADS | Flags::SOURCE;
+    if !is_debug {
+        flags |= Flags::RELOAD | Flags::DEV_TOOLS;
+    }
+    flags
+}
+
+fn build_prevent_default_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    use tauri_plugin_prevent_default::KeyboardShortcut;
+
+    let mut builder = tauri_plugin_prevent_default::Builder::new()
+        .with_flags(prevent_default_flags(cfg!(debug_assertions)))
+        .shortcut(KeyboardShortcut::new("F3"));
+
+    if !cfg!(debug_assertions) {
+        builder = builder
+            .shortcut(KeyboardShortcut::with_meta("r"))
+            .shortcut(KeyboardShortcut::with_shift_meta("r"))
+            .shortcut(KeyboardShortcut::new("F12"))
+            .shortcut(
+                KeyboardShortcut::builder("i")
+                    .meta_key()
+                    .alt_key()
+                    .build(),
+            );
+    }
+
+    builder.build()
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(PendingOpenFiles::default())
         .manage(WorkspaceWatcher::default())
         .manage(RecentFilesState::default())
+        .plugin(build_prevent_default_plugin())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -1141,9 +1412,12 @@ pub fn run() {
             transliterate_sanskrit,
             toggle_transliteration_scheme,
             ingest_document,
-            update_recent_files
+            update_recent_files,
+            save_file_atomic,
+            set_macos_escape_intercept
         ])
         .setup(|app| {
+            macos_escape::install_fullscreen_escape_monitor(app.handle().clone());
             // Process initial CLI args on launch
             let pending_state = app.state::<PendingOpenFiles>();
             if let Ok(cwd) = std::env::current_dir() {
@@ -1423,6 +1697,20 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                for path in paths {
+                    if contains_sensitive_component(path) || is_protected_system_destination(path) {
+                        continue;
+                    }
+                    if path.is_dir() && !is_system_or_user_root(path) {
+                        register_workspace_root(path);
+                        let _ = window.app_handle().fs_scope().allow_directory(path, true);
+                    } else if path.is_file() {
+                        let _ = window.app_handle().fs_scope().allow_file(path);
+                    }
+                }
+            }
+
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 if !IS_QUITTING.load(std::sync::atomic::Ordering::SeqCst) {

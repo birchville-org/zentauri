@@ -31,6 +31,11 @@ import SynopticView, {
 } from "./components/SynopticView.vue";
 import { autoRepairMarkdown } from "./lib/auto-repair";
 import {
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "./lib/dismissableSurface";
+import { saveFileAtomic } from "./lib/fileSave";
+import {
   copyHtmlToClipboard,
   generateStandaloneHtml,
 } from "./lib/htmlExporter";
@@ -53,7 +58,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { confirm, message, open, save } from "@tauri-apps/plugin-dialog";
-import { mkdir, readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { openUrl as tauriOpenUrl } from "@tauri-apps/plugin-opener";
 import debounce from "lodash.debounce";
 
@@ -643,6 +648,12 @@ const updateNotificationRef = ref<InstanceType<
   typeof UpdateNotification
 > | null>(null);
 const showHelpSystem = ref(false);
+watch(showSettings, (open) => setDismissableSurface("settings", open), {
+  immediate: true,
+});
+watch(showHelpSystem, (open) => setDismissableSurface("help", open), {
+  immediate: true,
+});
 const vimMode = ref(false);
 const isSaving = ref(false);
 const isAutoRepaired = ref(false);
@@ -1758,6 +1769,8 @@ onBeforeUnmount(() => {
   window.removeEventListener("beforeunload", handleBeforeUnload);
   window.removeEventListener("dragover", handleWindowDragOver);
   window.removeEventListener("drop", handleWindowDrop);
+  releaseDismissableSurface("settings");
+  releaseDismissableSurface("help");
   if (autoSave) {
     autoSave.flush();
   }
@@ -1945,7 +1958,7 @@ async function saveTabToFile(tab: Tab | null | undefined, runRepair = false) {
   ) {
     isSaving.value = true;
     try {
-      await writeTextFile(tab.path, tab.content);
+      await saveFileAtomic(tab.path, tab.content);
       tab.isDirty = false;
       saveTabsState();
     } catch (err) {
@@ -2001,9 +2014,14 @@ async function handleSaveAll() {
   const errors: string[] = [];
   try {
     for (const tab of tabs.value) {
-      if (tab.path && !tab.path.startsWith("untitled://") && !tab.isWeb) {
+      if (
+        tab.path &&
+        !tab.path.startsWith("untitled://") &&
+        !tab.path.startsWith("browser://") &&
+        !tab.isWeb
+      ) {
         try {
-          await writeTextFile(tab.path, tab.content);
+          await saveFileAtomic(tab.path, tab.content);
           tab.isDirty = false;
         } catch (tabErr) {
           console.error(`Failed to save tab "${tab.path}":`, tabErr);
@@ -2068,7 +2086,7 @@ async function handleSaveAs() {
         contentToWrite = convertMarkdownToTypst(tab.content);
       }
 
-      await writeTextFile(newPath, contentToWrite);
+      await saveFileAtomic(newPath, contentToWrite);
 
       if (
         lower.endsWith(".md") ||
@@ -2919,7 +2937,7 @@ async function exportHtmlToPath(
       title: tab.title.replace(/\.md$/i, ""),
       theme: isDark ? "dark" : "light",
     });
-    await writeTextFile(destPath, htmlContent);
+    await saveFileAtomic(destPath, htmlContent);
     const tabKey = tab.path || tab.id;
     lastExportByTab.value[tabKey] = { format: "html", path: destPath };
     if (htmlExportTimer) clearTimeout(htmlExportTimer);

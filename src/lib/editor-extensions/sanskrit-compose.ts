@@ -84,8 +84,9 @@ export const SANSKRIT_COMPOSE_MAP: Record<string, string> = {
 };
 
 /**
- * Checks whether the cursor position is inside a Markdown/KaTeX/code construct
+ * Checks whether the cursor position is inside a Markdown/KaTeX/code/URL/path construct
  * where compose-key sequences must not trigger (footnotes `[^...]`, strikethrough `~~`,
+ * double dashes/dots `--`/`..`, Markdown link targets, URLs, paths, HTML tags,
  * inline/block math `$...$`/`$$...$$`, and inline/fenced code).
  */
 function shouldSuppressCompose(
@@ -104,11 +105,47 @@ function shouldSuppressCompose(
     return true;
   }
 
+  // Prevent `--flag` / `---` and `../` / `...` from triggering compose keys
+  if (
+    (prevChar === "-" || prevChar === ".") &&
+    from >= 2 &&
+    doc.sliceString(from - 2, from - 1) === prevChar
+  ) {
+    return true;
+  }
+
   const line = doc.lineAt(from);
   const lineBefore = line.text.slice(0, from - line.from);
 
   // Prevent footnote label triggers like `[^note]` or `[^n]`
   if (prevChar === "^" && /\[\^[^\]\n]*$/.test(lineBefore)) {
+    return true;
+  }
+
+  // Prevent triggers inside Markdown link/image targets `](...)`
+  const lastLinkStart = lineBefore.lastIndexOf("](");
+  if (
+    lastLinkStart !== -1 &&
+    lineBefore.indexOf(")", lastLinkStart + 2) === -1
+  ) {
+    return true;
+  }
+
+  // Prevent triggers inside inline HTML/XML tags `<tag attr=...>`
+  if (/<[A-Za-z][^>\n]*$/.test(lineBefore)) {
+    return true;
+  }
+
+  // Prevent triggers inside URLs/URIs or explicit filesystem paths
+  const tokenBefore = lineBefore.match(/[^\s()[\]<>"']+$/)?.[0] ?? "";
+  if (
+    /^(?:https?:\/\/|file:\/\/|mailto:|ftp:\/\/|www\.)/i.test(tokenBefore) ||
+    tokenBefore.startsWith("./") ||
+    tokenBefore.startsWith("../") ||
+    tokenBefore.startsWith("~/") ||
+    tokenBefore.startsWith("/") ||
+    /^[A-Za-z]:\\/.test(tokenBefore)
+  ) {
     return true;
   }
 

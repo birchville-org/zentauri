@@ -1,14 +1,20 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
+import { exists, mkdir, readDir, remove, rename } from "@tauri-apps/plugin-fs";
 import {
-  exists,
-  mkdir,
-  readDir,
-  remove,
-  rename,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  ref,
+  watch,
+} from "vue";
+import {
+  createDismissableSurfaceKey,
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
+import { saveFileAtomic } from "../lib/fileSave";
 
 const isTauri =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -60,10 +66,24 @@ const isLoading = ref(false);
 const nodeRef = ref<HTMLElement>();
 const isDragOver = ref(false);
 
+const treeEditSurfaceKey = createDismissableSurfaceKey("tree-edit");
+
 const isEditing = ref(false);
 const editName = ref("");
 const inputRef = ref<HTMLInputElement>();
 const isSettled = ref(false);
+
+watch(
+  () => isEditing.value || (Boolean(props.node.isNew) && !isSettled.value),
+  (active) => {
+    setDismissableSurface(treeEditSurfaceKey, active);
+  },
+  { immediate: true },
+);
+
+onBeforeUnmount(() => {
+  releaseDismissableSurface(treeEditSurfaceKey);
+});
 
 const isMarkdown = computed(() => {
   return (
@@ -400,7 +420,7 @@ async function handleChildCreateConfirm(payload: {
       return;
     }
     if (payload.type === "file") {
-      await writeTextFile(
+      await saveFileAtomic(
         fullPath,
         `# ${payload.name.replace(/\.md$/, "")}\n\n`,
       );

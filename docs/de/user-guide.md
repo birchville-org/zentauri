@@ -121,7 +121,18 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = „Viṣṇ
   - `⌥⌘H` (Option+Cmd+H): Markierten Text zwischen **Harvard-Kyoto** (`kRSNaH`) und **Devanāgarī** umschalten.
   - `⌥⌘S` (Option+Cmd+S): Markierten Text (oder Wort unter dem Cursor) mit `《...》` ein- bzw. auspacken.
   - **Script-Spiegel (`Deva ⇄ IAST`):** Schaltet das Vorschau-Pane in Modus 1 zwischen **HTML** und einer live abgeleiteten, schreibgeschützten Gegenansicht um — wahlweise mit Sprachprofil (**Auto / Sanskrit / Hindi** inkl. Erkennung über `lang: hi|sa` im Frontmatter sowie Block-Umschaltung via `::: hi` / `::: sa` nach Lehrbuch-Konvention mit Nuktas, Nasalvokalen und Schwa-Tilgung) und Richtung (**Auto / Deva → IAST / IAST → Deva**). Im Mischtext-Umschalter ist standardmässig **`《...》` / Blöcke** aktiv (konvertiert ausschliesslich `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast` und wertet für `Auto` auch nur diese Bereiche aus); für reine Sanskrit-/Hindi-Dateien lässt sich per Klick auf **Dokument** umschalten (mit Ausschluss deutscher Passagen über `::: de ... :::` und `:de[...]`). Zusätzlich stehen **Kopieren** und der Spaltentausch (**⇄**) bereit.
-  - **Hindi Compose-Tastenkürzel (`sanskrit-compose.ts`):** Zusätzlich zu den Sanskrit-Sequenzen stehen Eingabekürzel für velares `ṅ` (`^n`), Nasalvokale (`~a` => `ã`, `ā~` => `ā̃`, `ī~` => `ī̃`, `ū~` => `ū̃`), Nukta-Zeichen (`.g` => `ġ`, `.k` => `ḵ`), Lehrbuch-`r̥` (`,r`) sowie Lehnvokale (`^o` => `ô`, `^e` => `ê`) bereit.
+- **Sanskrit- & Hindi-IAST Compose-Tastenkürzel (`sanskrit-compose.ts`):** Für Systeme ohne eigenes IAST-OS-Tastaturlayout lassen sich im Editor zwei Zeichen direkt hintereinander zu Unicode-IAST zusammensetzen (Grossbuchstaben analog, z. B. `-A` => `Ā`, `.R` => `Ṛ`):
+
+| Gruppe | Sequenzen => Zeichen |
+| :--- | :--- |
+| **Makrons (Langvokale)** | `-a` => `ā`, `-i` => `ī`, `-u` => `ū` |
+| **Unterpunkte (Retroflexe, Liquida, Anusvāra, Visarga)** | `.r` => `ṛ`, `.l` => `ḷ`, `.m` => `ṃ`, `.h` => `ḥ`, `.t` => `ṭ`, `.d` => `ḍ`, `.n` => `ṇ`, `.s` => `ṣ` |
+| **Palatal, Velar & lange Liquida** | `'s` => `ś`, `~n` => `ñ`, `^n` => `ṅ`, `~r` / `-ṛ` => `ṝ`, `~l` / `-ḷ` => `ḹ` |
+| **Hindi-Nasalvokale (Candrabindu)** | `~a` => `ã`, `~i` => `ĩ`, `~u` => `ũ`, `~e` => `ẽ`, `~o` => `õ`, `ā~` => `ā̃`, `ī~` => `ī̃`, `ū~` => `ū̃` |
+| **Hindi Nukta, Lehrbuch-`r̥` & Lehnvokale** | `.g` => `ġ`, `.k` => `ḵ`, `,r` => `r̥`, `^o` => `ô`, `^e` => `ê` |
+
+  - *Automatische Unterdrückung:* Innerhalb von Code-Blöcken, Inline-Code, KaTeX-Mathematik, Fussnoten (`[^...]`), Strikethrough (`~~`), `--`/`..`, Markdown-Linkzielen (`](...)`), URLs, Dateipfaden und HTML-Tags greifen die Sequenzen nicht.
+  - *Hinweis zu eigenen OS-Layouts (z. B. `IAST-CH` oder EasyUnicode):* Wer bereits ein angepasstes OS-Layout für Sanskrit und Hindi nutzt, kann unter `⌘,` (**Settings -> Input & Philology -> Sanskrit Compose-Keys**) das App-Compose abschalten und direkt natives Unicode tippen.
 - **Akademische Fußnoten & Definitionslisten:**
   - Standard-Fußnoten über `[^1]` im Text und `[^1]: Fußnotentext` am Dokumentenende.
   - Definitionslisten über `Term\n: Definition`.

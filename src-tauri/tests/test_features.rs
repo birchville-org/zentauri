@@ -442,3 +442,134 @@ fn test_duplicate_file_item() {
     // Cleanup
     let _ = fs::remove_dir_all(&temp_dir);
 }
+
+#[test]
+fn test_save_file_atomic_and_boundary_validation() {
+    use tauri_app_lib::{
+        is_save_authorized, save_file_atomic_impl, validate_save_destination,
+    };
+
+    let temp_dir = std::env::temp_dir().join("zentauri_test_atomic_save");
+    let _ = fs::remove_dir_all(&temp_dir);
+    fs::create_dir_all(&temp_dir).unwrap();
+
+    // 1. Create new file atomically with Devanāgarī / IAST UTF-8 content
+    let target = temp_dir.join("lesson.md");
+    let target_str = target.to_str().unwrap();
+    let content_v1 = "# धर्मः\n\nkṛṣṇaḥ śāntiḥ";
+    save_file_atomic_impl(target_str, content_v1).expect("Initial atomic save must succeed");
+    assert_eq!(fs::read_to_string(&target).unwrap(), content_v1);
+
+    // Ensure no temp files remain in destination directory
+    let leftover_tmp = fs::read_dir(&temp_dir)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .any(|e| e.file_name().to_string_lossy().starts_with(".zentauri-tmp-"));
+    assert!(!leftover_tmp, "Temporary files must be cleaned up after atomic rename");
+
+    // 2. Overwrite existing file atomically and preserve Unix permissions
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&target, fs::Permissions::from_mode(0o640)).unwrap();
+    }
+
+    let content_v2 = "# धर्मः\n\nUpdated scholarly edition — rām.";
+    save_file_atomic_impl(target_str, content_v2).expect("Atomic overwrite must succeed");
+    assert_eq!(fs::read_to_string(&target).unwrap(), content_v2);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(&target).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o640, "Existing file permissions must be preserved across atomic replace");
+    }
+
+    // 3. Reject empty, null-byte, relative, parent-traversal, missing-dir, and directory targets
+    assert!(validate_save_destination("").is_err());
+    assert!(validate_save_destination("   ").is_err());
+    assert!(validate_save_destination("/tmp/bad\0file.md").is_err());
+    assert!(validate_save_destination("relative/path.md").is_err());
+    assert!(validate_save_destination(temp_dir.join("..").join("escape.md").to_str().unwrap()).is_err());
+    assert!(validate_save_destination(temp_dir.join("nonexistent_dir").join("file.md").to_str().unwrap()).is_err());
+    assert!(validate_save_destination(temp_dir.to_str().unwrap()).is_err());
+
+    // 4. Reject protected system destinations (POSIX & Windows)
+    assert!(validate_save_destination("/evil.md").is_err());
+    assert!(validate_save_destination("/etc/hosts.md").is_err());
+    assert!(validate_save_destination("/System/Library/evil.md").is_err());
+    assert!(validate_save_destination("/usr/local/evil.md").is_err());
+    assert!(validate_save_destination(r"C:\Windows\System32\evil.md").is_err());
+
+    // 5. Reject sensitive user configuration directories and files
+    assert!(validate_save_destination("/home/user/.ssh/authorized_keys").is_err());
+    assert!(validate_save_destination("/Users/user/.gnupg/secring.gpg").is_err());
+    assert!(validate_save_destination("/Users/user/.aws/credentials").is_err());
+    assert!(validate_save_destination("/Users/user/project/.zshrc").is_err());
+
+    // 6. Reject symlink escaping to protected system path, accept benign symlink within user dir
+    #[cfg(unix)]
+    {
+        let evil_link = temp_dir.join("evil_link.md");
+        std::os::unix::fs::symlink("/etc/hosts", &evil_link).unwrap();
+        assert!(
+            save_file_atomic_impl(evil_link.to_str().unwrap(), "pwn").is_err(),
+            "Writing through symlink to /etc must be rejected"
+        );
+
+        let safe_real = temp_dir.join("real_target.md");
+        fs::write(&safe_real, "initial").unwrap();
+        let safe_link = temp_dir.join("safe_link.md");
+        std::os::unix::fs::symlink(&safe_real, &safe_link).unwrap();
+        save_file_atomic_impl(safe_link.to_str().unwrap(), "via-link")
+            .expect("Writing through symlink to non-protected file must succeed");
+        assert_eq!(fs::read_to_string(&safe_real).unwrap(), "via-link");
+    }
+
+    // 7. Authorization gate predicate
+    assert!(!is_save_authorized(false, false));
+    assert!(is_save_authorized(true, false));
+    assert!(is_save_authorized(false, true));
+    assert!(is_save_authorized(true, true));
+
+    let _ = fs::remove_dir_all(&temp_dir);
+}
+
+#[test]
+fn test_prevent_default_flags_and_macos_escape_predicate() {
+    use tauri_app_lib::macos_escape::should_intercept_escape;
+    use tauri_app_lib::prevent_default_flags;
+    use tauri_plugin_prevent_default::Flags;
+
+    let debug_flags = prevent_default_flags(true);
+    assert!(debug_flags.contains(Flags::CARET_BROWSING));
+    assert!(debug_flags.contains(Flags::DOWNLOADS));
+    assert!(debug_flags.contains(Flags::SOURCE));
+    assert!(!debug_flags.contains(Flags::RELOAD));
+    assert!(!debug_flags.contains(Flags::DEV_TOOLS));
+    assert!(!debug_flags.contains(Flags::FIND));
+    assert!(!debug_flags.contains(Flags::PRINT));
+    assert!(!debug_flags.contains(Flags::OPEN));
+    assert!(!debug_flags.contains(Flags::FOCUS_MOVE));
+    assert!(!debug_flags.contains(Flags::CONTEXT_MENU));
+
+    let release_flags = prevent_default_flags(false);
+    assert!(release_flags.contains(Flags::CARET_BROWSING));
+    assert!(release_flags.contains(Flags::DOWNLOADS));
+    assert!(release_flags.contains(Flags::SOURCE));
+    assert!(release_flags.contains(Flags::RELOAD));
+    assert!(release_flags.contains(Flags::DEV_TOOLS));
+    assert!(!release_flags.contains(Flags::FIND));
+    assert!(!release_flags.contains(Flags::PRINT));
+    assert!(!release_flags.contains(Flags::OPEN));
+    assert!(!release_flags.contains(Flags::FOCUS_MOVE));
+    assert!(!release_flags.contains(Flags::CONTEXT_MENU));
+
+    // Only bare hardware Escape (53) in fullscreen main window with active surface intercepts
+    assert!(should_intercept_escape(53, false, true, true, true));
+    assert!(!should_intercept_escape(36, false, true, true, true)); // Return key
+    assert!(!should_intercept_escape(53, true, true, true, true)); // Modifier held
+    assert!(!should_intercept_escape(53, false, false, true, true)); // Not fullscreen
+    assert!(!should_intercept_escape(53, false, true, false, true)); // Native sheet / non-main window
+    assert!(!should_intercept_escape(53, false, true, true, false)); // No dismissable surface active
+}

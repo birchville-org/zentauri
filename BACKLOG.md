@@ -46,7 +46,7 @@ Um den Editor so schlank, fokussiert und ressourceneffizient wie möglich zu hal
 
 - **Status:** Aktiv implementiert (v1.7.0+) / Nativ im Rust-Backend (`src-tauri` via `typst-as-lib` & `typst-pdf`, Shortcut `⌘P`).
 - **Implementierungsstand:** Vollständiger nativer Typst-Compiler-Durchlauf ohne Chromium- oder Node.js-Abhängigkeiten. STIX Two Text und Noto Serif Devanagari Fontstacks direkt eingebettet.
-- **Geplante Ausbaustufen (v2.1.0):** Konfigurierbare akademische Satz-Templates (Monografie, Aufsatz, synoptischer Editionstext), mehrstufige textkritische Fußnotenapparate und automatische YAML-Frontmatter-Metadatenübernahme in den Typst-Header.
+- **Geplante Ausbaustufen (v2.4.0+):** Konfigurierbare akademische Satz-Templates (Monografie, Aufsatz, synoptischer Editionstext), mehrstufige textkritische Fussnotenapparate (inkl. Fix für Markdown-Fussnotendefinitionen `[^1]: ...` im Typst-Export) und automatische YAML-Frontmatter-Metadatenübernahme in den Typst-Header.
 
 ---
 
@@ -75,7 +75,7 @@ In Zentauri ist das primäre QA-Proofing-Konzept jedoch für Modus 3 (**Dual PDF
 
 ## 4. Dreistufiges Hybridkonzept für Sanskrit-Eingabe (In-Editor IME & Live-Transliteration)
 
-- **Status:** Teilweise implementiert (Stufe 1 & 3 aktiv; Stufe 2 Compose-Keys in v1.10.0 aktiv; Scope-basierter Live-IME geplant für v2.1.0)
+- **Status:** Teilweise implementiert (Stufe 1 & 3 inkl. `⌥⌘S` und Script-Spiegel aktiv; Stufe 2 Compose-Keys für Sanskrit in v1.10.0 und Hindi in v2.3.0 aktiv; Scope-basierter Live-IME geplant für v2.4.0+)
 - **Komponenten:** `src/components/Editor.vue`, `src/lib/editor-extensions/sanskrit-compose.ts`, `src/lib/transliteration.ts`
 
 ### Hintergrund & Motivation
@@ -88,11 +88,11 @@ Ein reines OS-Tastaturlayout zwingt zu ständigen Unterbrechungen des Schreibflu
 2. **Stufe 2 (CodeMirror 6 In-Editor Live-IME):**
    - **Scope-basierter IME:** Innerhalb von Sanskrit-Klammern (`《...》` und `⟪...⟫`) tippt der Autor in flüssigem Harvard-Kyoto (`kRSNaH`); CodeMirror wandelt dies während des Tippens in Echtzeit in IAST (`《kṛṣṇaḥ》`) oder Devanāgarī (`《कृष्णः》`) um.
    - **Compose-Key Sequenzen im Fließtext:** Emulation schneller Compose-Kürzel ohne OS-Tastaturwechsel (z. B. `.r` => `ṛ`, `-a` => `ā`, `~n` => `ñ`, `'s` => `ś`, `.s` => `ṣ`, `.m` => `ṃ`, `.h` => `ḥ`).
-3. **Stufe 3 (Post-Hoc Transliteration - Bereits aktiv):**
-   - Tastatur-Shortcuts `⌥⌘D` (IAST ⇄ Devanāgarī) und `⌥⌘H` (Harvard-Kyoto ⇄ Devanāgarī) sowie Header-Buttons für bestehende Dokumente und Korpus-Importe.
+3. **Stufe 3 (Post-Hoc Transliteration & Script-Spiegel - Bereits aktiv):**
+   - Tastatur-Shortcuts `⌥⌘D` (IAST ⇄ Devanāgarī), `⌥⌘H` (Harvard-Kyoto ⇄ Devanāgarī) und `⌥⌘S` (`《...》`-Klammerung), Header-Buttons sowie schreibgeschützter Script-Spiegel (`Deva ⇄ IAST` mit Standard-Scope `《...》 / Blöcke` in Modus 1) für bestehende Dokumente und Korpus-Importe.
 
 > [!NOTE]
-> **Kompatibilität mit OS-Tastaturlayouts:** Das Hybridkonzept schränkt installierte OS-Layouts (z. B. EasyUnicode, Mac Option-IAST) in keiner Weise ein. Da Stufe 1 als Zielformat IAST nutzt, werden vom Betriebssystem gesendete IAST-Unicode-Zeichen nativ und unverändert in den Editor übernommen. Stufe 2 dient rein als optionale Unterstützung für Autoren ohne installiertes OS-Layout und bleibt jederzeit abschaltbar.
+> **Kompatibilität mit OS-Tastaturlayouts (inkl. lokalem `IAST CH`):** Das Hybridkonzept schränkt installierte OS-Layouts (z. B. `IAST CH`, EasyUnicode, Mac Option-IAST) nicht ein. Da Stufe 1 als Zielformat NFC-Unicode (IAST/Devanāgarī) nutzt, werden vom Betriebssystem gesendete Diakritika nativ in den Editor übernommen. Die App-Compose-Schicht (`sanskrit-compose.ts`) richtet sich primär an Benutzer ohne angepasstes IAST-OS-Layout und bleibt in den Einstellungen abschaltbar (sinnvolle spätere Härtung: Unterdrückung von Fehltriggern bei Dateiendungen/URLs wie `.md`/`.html` sowie 1-Schritt-`Backspace`-Undo).
 
 ---
 
@@ -232,7 +232,7 @@ Pele ist ein hochgradig optimierter, abhängigkeitsfreier Mermaid-Renderer (komp
 
 ## 9. PDF -> Markdown Ingest (Konvertierung in den Editor)
 
-- **Status:** Backlog / Konzipiert (Ziel: v2.1.0)
+- **Status:** Backlog / Konzipiert (Ziel: v2.4.0+)
 - **Komponenten:** `src-tauri/src/lib.rs` (Pure-Rust Text-PDF-Extraktion via `hayro-syntax` oder `docling` PDF-Feature), `src/App.vue`, `src/components/PdfDualViewer.vue`, `src/components/FileTree.vue`
 
 ### Hintergrund & Motivation
@@ -293,16 +293,16 @@ Philologische Editionen, Lektionen und Master-JSON-Korpora liegen typischerweise
 
 ## 12. Architektur-Härtung & Core-Refactoring (Tolaria-Patterns)
 
-- **Status:** Backlog
-- **Komponenten:** `src-tauri/src/lib.rs`, `src-tauri/Cargo.toml`, `src/App.vue`, `src/components/Settings.vue`, `src/composables/`
+- **Status:** Stufe 1 umgesetzt; Stufen 2–3 im Backlog
+- **Komponenten:** `src-tauri/src/lib.rs`, `src-tauri/src/macos_escape.rs`, `src-tauri/Cargo.toml`, `src-tauri/capabilities/default.json`, `src/lib/fileSave.ts`, `src/lib/dismissableSurface.ts`, `src/App.vue`, `src/components/Settings.vue`, `src/composables/`
 
 ### Hintergrund & Motivation
 Aus dem Tauri-v2-Architekturvergleich mit Tolaria (`refactoringhq/tolaria`) lassen sich gezielt Struktur-, Datensicherheits- und Zuverlässigkeits-Patterns übernehmen — bei bewusster Abgrenzung gegen Feature-Creep (keine eingebauten CLI-Agent-Runner/MCP-Server, kein WYSIWYG-Dual-Editor, keine Telemetrie).
 
 ### Geplante Ausbaustufen (priorisiert):
-1. **Stufe 1 (Datensicherheit & WebView-Hygiene – kurzfristig):**
-   - **Atomares Speichern & Pfad-Boundary (`save_file_atomic`):** Off-thread Schreiben über Tempfile im Zielverzeichnis + atomares `rename` sowie serverseitige Workspace-Pfadprüfung in Rust statt direktem Frontend-`writeTextFile` (Schutz gegen Datenverlust bei Auto-Save und grossen `book.json`-Editionen).
-   - **WebView-Shortcut-Hygiene:** Integration von `tauri-plugin-prevent-default` (Blockieren kollidierender Browser-Standardkürzel) sowie sauberes `Escape`-Verhalten im macOS-Vollbildmodus.
+1. **Stufe 1 (Datensicherheit & WebView-Hygiene – umgesetzt):**
+   - **Atomares Speichern & Pfad-Boundary (`save_file_atomic`):** Off-thread Schreiben über Tempfile im Zielverzeichnis + atomares `persist`/`rename`, Pfad-Boundary- und Symlink-Prüfung in Rust (`save_file_atomic`, `export_pdf`), Ablösung aller direkten Frontend-`writeTextFile`-Aufrufe durch `src/lib/fileSave.ts`, Härtung von `src-tauri/capabilities/default.json` sowie `.zentauri-tmp-`-Filter im Workspace-Watcher.
+   - **WebView-Shortcut-Hygiene:** Integration von `tauri-plugin-prevent-default` (kollisionsfreie Konfiguration für Browser-Standardkürzel) sowie auditierter macOS-Vollbild-`Escape`-Monitor (`src-tauri/src/macos_escape.rs`) gekoppelt an aktive UI-Overlays via `src/lib/dismissableSurface.ts`.
 2. **Stufe 2 (Modularisierung & native Settings-Persistenz – mittelfristig):**
    - **Backend-Modularisierung (`src-tauri/src/`):** Zerlegung von `lib.rs` in abgegrenzte Fachmodule (`menu.rs`, `watcher.rs`, `typst_export.rs`, `pdf_render.rs`, `transliteration.rs`, `ingest.rs`, `settings.rs`).
    - **Frontend-Composables (`src/composables/`):** Schrittweise Entlastung von `App.vue` durch Auslagerung von Tabs, Export, Shortcuts und Sync-Scroll.
@@ -310,4 +310,22 @@ Aus dem Tauri-v2-Architekturvergleich mit Tolaria (`refactoringhq/tolaria`) lass
 3. **Stufe 3 (Bedienkomfort & grosse Payloads – optional):**
    - **Command Palette (`Cmd+K` / `Ctrl+K`):** Schlanke Befehlspalette für alle Work-Modes, philologischen Aktionen und explizites „Datei / Workspace von Disk neu laden“ nach externen Änderungen.
    - **Binär-/Streaming-IPC:** Rohbyte-Transfer (`tauri::ipc::Request` / `Response` mit Header-Metadaten) statt JSON/Base64-Kopien für sehr grosse Payloads (Scan-PDFs, umfangreiche `book.json`-Dateien).
+
+---
+
+## 13. Mehrsprachige Editor-Eingabeprofile & Altgriechisch Beta-Code (Zurückgestellt)
+
+- **Status:** Zurückgestellt / Backlog (bewusst vorerst aussen vor)
+- **Komponenten (Zielbild bei späterer Wiederaufnahme):** `src/lib/input-methods/` (profilbasierte CodeMirror-6-Schicht statt einzelner Sprach-Toggles), `src/components/Settings.vue`, `src/components/StatusBar.vue`, optional `src/components/SynopticView.vue`
+
+### Zielbild (falls später aufgegriffen)
+- Profilbasierte, ausschliesslich **zeichenbasierte** Eingabeschicht unter `src/lib/input-methods/` statt separater Einzel-Toggles, unter Beibehaltung kanonischer NFC-Unicode-Persistenz und 100 % Koexistenz mit nativen/lokalen OS-Tastaturlayouts.
+- Schichtentrennung: Hintergrund-Compose für lateinische Diakritika-Transkriptionen (z. B. Sanskrit/Hindi-IAST) vs. explizit umschaltbare Schrift-Modi oder Scopes für nicht-lateinische Schriften (Altgriechisch Beta-Code).
+
+### Kritische Vorbehalte & technische Risiken (Entscheidungsgrundlage)
+1. **Nicht-lateinische Schrift nicht dauerhaft fliesstextfähig:** Beta-Code (`a` => `α`, `b` => `β`, `w` => `ω`) darf niemals global im deutschen/englischen Fliesstext aktiv sein; zwingend nur über deutlich sichtbaren StatusBar-Modus, expliziten Sprach-Scope (`:grc[...]` / `::: grc`) oder Post-Hoc-Umwandlung markierter Bereiche.
+2. **Zustandsbehaftete NFC-Komposition erforderlich:** Einfaches 2-Zeichen-Compose reicht nicht aus; notwendig sind mehrstufige Postfix-Diakritika nach dem Vokal (`a)/|` => `ᾄ`, `*a)/` => `Ἄ`) sowie kontextabhängiges Schluss-Sigma (`σ` im Wort vs. `ς` am Wortende) mit sauberer NFC-Ausgabe für Typst und HTML.
+3. **CH-Tastatur-Ergonomie:** Standard-TLG-Beta-Code nutzt Zeichen wie `\` (`⌥⇧7`), `|` (`⌥7`), `(`, `)`, `/` und `=`, die auf Schweizer Tastaturen ungünstig liegen; optionale Alternativ-Tasten weichen wiederum vom TLG-Standard ab.
+4. **Kein physisches Keycode-Remapping (`KeyboardEvent.code`):** Ein OS-ähnliches Tasten-Remapping kollidiert mit lokalen OS-Belegungen (z. B. `IAST CH`), Vim-Mode und App-Tastaturkürzeln; zulässig bleibt nur zeichenbasierte Transformation auf Ebene des Text-Inputs.
+5. **Wirkungsbereich & Pflegeaufwand:** Eine App-Eingabeschicht wirkt nur innerhalb von ZenTauri (Modus 1 bzw. optional Modus 2), nicht systemweit in Nachbar-Apps, und erhöht Test- sowie UI-Komplexität deutlich.
 

@@ -596,7 +596,7 @@ function handleManualDownload() {
                 <div class="min-w-0 flex-1">
                   <label for="setting-sanskrit-compose" class="text-sm font-medium text-app-text block cursor-pointer">Sanskrit Compose-Keys</label>
                   <p class="text-xs text-app-text-muted mt-0.5 leading-relaxed">
-                    Fast scholarly IAST shortcuts (.r =&gt; ṛ, -a =&gt; ā, ~n =&gt; ñ, 's =&gt; ś).
+                    Two-key IAST shortcuts for Sanskrit &amp; Hindi (.r =&gt; ṛ, -a =&gt; ā, ~n =&gt; ñ, 's =&gt; ś). Disable if you use a custom OS IAST keyboard layout (e.g. IAST-CH). Full table in Help (?) -&gt; Scholarly &amp; Math.
                   </p>
                 </div>
                 <button

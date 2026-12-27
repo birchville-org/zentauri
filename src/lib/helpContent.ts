@@ -34,6 +34,7 @@ ZenTauri deliberately provides a focused, media-neutral set of scholarly syntax 
 - **Transliteration (IAST ⇄ Devanāgarī):** \`⌥⌘D\` / \`Ctrl+Alt+D\` or \`F4\`
 - **Transliteration (Harvard-Kyoto ⇄ Devanāgarī):** \`⌥⌘H\` / \`Ctrl+Alt+H\` or \`Shift+F4\`
 - **Wrap / Unwrap Script Chevrons (\`《...》\`):** \`⌥⌘S\` / \`Ctrl+Alt+S\` (for marking both Devanāgarī and IAST runs)
+- **Sanskrit & Hindi Compose-Keys:** Two-key IAST shortcuts (\`-a\` => \`ā\`, \`.r\` => \`ṛ\`, \`~n\` => \`ñ\`, \`'s\` => \`ś\`; toggleable in \`Settings > Input & Philology\`; full table in *Scholarly & Math*).
 
 ---
 Checkout the other help files to learn about advanced extensions!
@@ -111,6 +112,25 @@ $$
 - **Sanskrit & IAST Formatting:** Extended Markdown syntax \`《संस्कृतम्》\` highlights Devanāgarī with the Devanāgarī font stack, while pure IAST spans such as \`《Gāyatrī》\` hide the chevron delimiters in HTML, Typst PDF, and the Script Mirror (\`Deva ⇄ IAST\`, default scope **《...》 / Blocks**) without changing the Latin body font. Inline sample: 《संस्कृतम्》 / 《Gāyatrī》
 - **Inline Line Break:** Extended Markdown syntax \`:br\` inserts an in-cell line break.
 - **Inline Indent:** Extended Markdown syntax \`:indent\` inserts an in-cell tab indentation.
+
+## Sanskrit & Hindi IAST Compose-Keys
+
+Type two characters consecutively in the Markdown editor to insert IAST Unicode directly (uppercase letters work identically, e.g. \`-A\` => \`Ā\`, \`.R\` => \`Ṛ\`). This feature can be toggled under **Settings (\`⌘,\` / \`Ctrl+,\`) -> Input & Philology -> Sanskrit Compose-Keys**.
+
+| Group | Sequences => Output |
+| :--- | :--- |
+| **Macrons (Long Vowels)** | \`-a\` => \`ā\`, \`-i\` => \`ī\`, \`-u\` => \`ū\` |
+| **Underdots (Retroflex, Liquids, Anusvāra, Visarga)** | \`.r\` => \`ṛ\`, \`.l\` => \`ḷ\`, \`.m\` => \`ṃ\`, \`.h\` => \`ḥ\`, \`.t\` => \`ṭ\`, \`.d\` => \`ḍ\`, \`.n\` => \`ṇ\`, \`.s\` => \`ṣ\` |
+| **Palatal, Velar & Long Vocalic Liquids** | \`'s\` => \`ś\`, \`~n\` => \`ñ\`, \`^n\` => \`ṅ\`, \`~r\` / \`-ṛ\` => \`ṝ\`, \`~l\` / \`-ḷ\` => \`ḹ\` |
+| **Hindi Nasal Vowels (Candrabindu)** | \`~a\` => \`ã\`, \`~i\` => \`ĩ\`, \`~u\` => \`ũ\`, \`~e\` => \`ẽ\`, \`~o\` => \`õ\`, \`ā~\` => \`ā̃\`, \`ī~\` => \`ī̃\`, \`ū~\` => \`ū̃\` |
+| **Hindi Nukta, Textbook r̥ & Loan Vowels** | \`.g\` => \`ġ\`, \`.k\` => \`ḵ\`, \`,r\` => \`r̥\`, \`^o\` => \`ô\`, \`^e\` => \`ê\` |
+
+- **Automatic Suppression:** Compose sequences are automatically suppressed inside fenced/inline code, KaTeX math (\`$...$\` / \`$$...$$\`), footnotes (\`[^...]\`), strikethrough (\`~~\`), double dashes/dots (\`--\`/\`..\`), Markdown link targets (\`](...)\`), URLs, filesystem paths, and HTML tags.
+
+::: note-box
+**Using a custom OS IAST keyboard layout (e.g. IAST-CH or EasyUnicode)?**  
+Native OS Unicode input works directly without any translation. If you already use a custom OS layout covering Sanskrit and Hindi, disable **Sanskrit Compose-Keys** in **Settings** to avoid unwanted two-key triggers.
+:::
 `;
 
 const advancedContent = `# Advanced Formatting

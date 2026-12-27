@@ -82,8 +82,8 @@ Zentauri drops heavy Chromium/Playwright dependencies in favor of native Rust re
 For multilingual scholarly prose (English/German + IAST/Devanāgarī), Zentauri adopts a 3-stage hybrid input architecture at the application level rather than relying on brittle OS layouts or raw ASCII Harvard-Kyoto:
 
 1. **Canonical Persistence (Active):** Source Markdown files always store standard IAST (`kṛṣṇaḥ`) or Devanāgarī (`कृष्णः`).
-2. **In-Editor IME (Roadmap / Backlog for v2.1.0):** Automatic scope-based live transliteration from Harvard-Kyoto inside `《...》` and `⟪...⟫`, accompanied by compose-key sequences for running prose (compose keys active since v1.10.0).
-3. **Post-Hoc Tooling (Active):** Global shortcuts (`⌥⌘D`, `⌥⌘H`) and toolbar toggles with tag-safe parsing for instantaneous selection toggling.
+2. **In-Editor IME (Partially Active / Roadmap v2.4.0+):** Compose-key sequences in running prose active for Sanskrit (`v1.10.0`) and Hindi (`v2.3.0`); automatic scope-based live transliteration from Harvard-Kyoto inside `《...》` and `⟪...⟫` in backlog for `v2.4.0+`.
+3. **Post-Hoc Tooling & Script Mirror (Active):** Global shortcuts (`⌥⌘D`, `⌥⌘H`, `⌥⌘S`), toolbar toggles with tag-safe parsing, and read-only **Deva ⇄ IAST** Script Mirror in Mode 1 (`《...》 / Blocks` default scope, Sanskrit & Hindi).
 
 Full architectural specification and trade-off matrix: [Sanskrit Input Architecture](./scholarly-input-architecture.md) and [Roadmap & Backlog](./roadmap).
 
@@ -94,12 +94,19 @@ Full architectural specification and trade-off matrix: [Sanskrit Input Architect
 To prevent feature bloat while meeting all demands of scholarly edition projects, Zentauri structures its presentation layer into three distinct **Work-Modes** toggled via the Activity Bar:
 
 1. **Mode 1: Markdown Authoring (Active)**
-   - Single-file and split-pane text authoring (CodeMirror 6).
-   - Sanskrit bracket highlighting, KaTeX formulas, and Typst AST compilation.
-2. **Mode 2: Synoptic Master-JSON Edition (Active Core / Roadmap v2.1.0)**
+   - Single-file and split-pane text authoring (CodeMirror 6), swappable **Deva ⇄ IAST** Script Mirror, KaTeX formulas, synchronous Pele diagrams, and Typst AST compilation.
+2. **Mode 2: Synoptic Master-JSON Edition (Active Core / Roadmap v2.4.0+)**
    - Specialized split-pane editor (`SynopticView.vue`) for historical editions (`book.json` / AST format as in `brhadaranyaka`).
-   - Pairs page scans (PDF) with segmented field inputs (Devanāgarī, IAST, translation, critical apparatus); automated compilation into TEI-P5 XML and Typst-PDF planned for v2.1.0.
-3. **Mode 3: Dual PDF QA & Proofing (Active / Roadmap v2.1.0)**
+   - Pairs page scans (PDF) with segmented field inputs (Devanāgarī, IAST, translation, critical apparatus); automated compilation into TEI-P5 XML and Typst-PDF planned for v2.4.0+.
+3. **Mode 3: Dual PDF QA & Proofing (Active / Roadmap v2.4.0+)**
    - Side-by-side vector PDF (`hayro_svg`) and Markdown collation (`diffCollation.ts`) with synchronized scroll-lockstep, SWAP, reload, and Finder/CLI launch.
-   - Normalized bounding-box annotations and 1-click clipboard prompt for LLM proofing (active); flattened annotated PDF export planned for v2.1.0.
+   - Normalized bounding-box annotations and 1-click clipboard prompt for LLM proofing (active); flattened annotated PDF export planned for v2.4.0+.
+
+---
+
+## 7. Data Integrity & WebView Hygiene
+
+- **Atomic File Persistence (`save_file_atomic` & `export_pdf`):** All frontend save operations (`src/lib/fileSave.ts`) and native PDF exports execute off-thread in the Rust backend by writing to a unique temporary file (`.zentauri-tmp-*`) in the destination directory, syncing to disk (`sync_all`), and atomically replacing the target via `tempfile::NamedTempFile::persist`, while filtering temp files in the workspace watcher.
+- **Path Boundaries & Capabilities:** `src-tauri/capabilities/default.json` removes broad `fs:write-all` access (`fs:allow-mkdir`/`remove`/`rename` only). Rust rejects non-absolute paths, `..` traversal, protected OS directories, sensitive dotfiles, and symlink escapes, and requires destination paths to sit within a registered workspace or authorized Tauri `fs_scope`.
+- **Shortcut & Fullscreen Hygiene:** `tauri-plugin-prevent-default` suppresses conflicting browser shortcuts selectively without interfering with editor/app hotkeys. On macOS, a scoped AppKit local `NSEvent` monitor (`src-tauri/src/macos_escape.rs`) intercepts bare `Escape` presses in native fullscreen only on the main window and only while an active dismissable UI overlay is registered (`src/lib/dismissableSurface.ts`).
 

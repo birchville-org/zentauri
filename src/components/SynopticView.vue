@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
-import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
+import { readTextFile } from "@tauri-apps/plugin-fs";
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { saveFileAtomic } from "../lib/fileSave";
 import { toggleTransliteration } from "../lib/transliteration";
 
 const isTauri =
@@ -643,7 +644,7 @@ async function handleSave() {
   }
 
   try {
-    await writeTextFile(targetPath, jsonString);
+    await saveFileAtomic(targetPath, jsonString);
     isDirty.value = false;
     isAutoRepaired.value = true;
     saveIndicatorText.value = "Auto-Repaired & Gespeichert";

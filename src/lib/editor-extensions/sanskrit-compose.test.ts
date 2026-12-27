@@ -162,4 +162,68 @@ describe("Sanskrit Compose Key Extension", () => {
       parent.remove();
     }
   });
+
+  it("suppresses compose sequences in URLs, Markdown links, file paths, HTML tags, and --/..", () => {
+    const scenarios: Array<{ doc: string; text: string }> = [
+      { doc: "https://example.com/index.", text: "h" },
+      { doc: "www.birchville.ch/foo-", text: "a" },
+      { doc: "[README](README.", text: "m" },
+      { doc: "[Guide](./guide-", text: "a" },
+      { doc: "./README.", text: "m" },
+      { doc: "/Users/test/file.", text: "h" },
+      { doc: "../lib.", text: "r" },
+      { doc: '<a href="index.', text: "h" },
+      { doc: "<div data-", text: "a" },
+      { doc: "--", text: "a" },
+      { doc: "..", text: "r" },
+    ];
+
+    for (const { doc, text } of scenarios) {
+      const parent = document.createElement("div");
+      document.body.appendChild(parent);
+      const view = new EditorView({
+        state: EditorState.create({
+          doc,
+          extensions: [sanskritComposeExtension()],
+        }),
+        parent,
+      });
+
+      const handled = triggerInput(view, doc.length, doc.length, text);
+      expect(handled, `Expected suppression for '${doc}' + '${text}'`).toBe(
+        false,
+      );
+
+      view.destroy();
+      parent.remove();
+    }
+  });
+
+  it("continues composing normal Sanskrit and Hindi words in prose", () => {
+    const scenarios: Array<{ doc: string; text: string; expected: string }> = [
+      { doc: "k.", text: "r", expected: "kṛ" },
+      { doc: " -", text: "a", expected: " ā" },
+      { doc: "dharma/k.", text: "r", expected: "dharma/kṛ" },
+      { doc: "K.R.S.", text: "N", expected: "K.R.SṆ" },
+    ];
+
+    for (const { doc, text, expected } of scenarios) {
+      const parent = document.createElement("div");
+      document.body.appendChild(parent);
+      const view = new EditorView({
+        state: EditorState.create({
+          doc,
+          extensions: [sanskritComposeExtension()],
+        }),
+        parent,
+      });
+
+      const handled = triggerInput(view, doc.length, doc.length, text);
+      expect(handled).toBe(true);
+      expect(view.state.doc.toString()).toBe(expected);
+
+      view.destroy();
+      parent.remove();
+    }
+  });
 });

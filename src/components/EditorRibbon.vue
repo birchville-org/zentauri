@@ -7,6 +7,10 @@ import {
   ref,
   watch,
 } from "vue";
+import {
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
 import { CHEAT_SHEET, type SyntaxItem } from "../lib/syntax-cheatsheet";
 
 const props = withDefaults(
@@ -166,11 +170,20 @@ function handleOutsideClick(e: MouseEvent) {
   }
 }
 
+watch(
+  isCatalogOpen,
+  (open) => {
+    setDismissableSurface("syntax-catalog", open);
+  },
+  { immediate: true },
+);
+
 onMounted(() => {
   document.addEventListener("mousedown", handleOutsideClick);
 });
 
 onBeforeUnmount(() => {
+  releaseDismissableSurface("syntax-catalog");
   document.removeEventListener("mousedown", handleOutsideClick);
 });
 

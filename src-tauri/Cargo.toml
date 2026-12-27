@@ -30,6 +30,8 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
+tauri-plugin-prevent-default = "6"
+tempfile = "3"
 typst-as-lib = { version = "0.16.0", features = ["typst-kit-fonts", "typst-kit-embed-fonts"] }
 typst-pdf = "0.15.1"
 typst = "0.15.1"
@@ -43,5 +45,11 @@ hayro-interpret = "0.8.0"
 vidyut-lipi = "0.2.0"
 docling = { version = "2.55", default-features = false }
 unicode-normalization = "0.1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["NSEvent", "NSResponder", "NSWindow", "block2"] }
+objc2-foundation = { version = "0.3", default-features = false }
 
 

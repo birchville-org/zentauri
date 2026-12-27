@@ -2,6 +2,7 @@ import { mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick, ref } from "vue";
 import App from "./App.vue";
+import ContextMenu from "./components/ContextMenu.vue";
 import Editor from "./components/Editor.vue";
 import FileTree from "./components/FileTree.vue";
 
@@ -547,12 +548,12 @@ describe("App Component Integration", () => {
       const { invoke } = await import("@tauri-apps/api/core");
       (invoke as any).mockImplementation(async (cmd: string) => {
         if (cmd === "is_directory_path") return false;
+        if (cmd === "save_file_atomic") return undefined;
+        if (cmd === "set_macos_escape_intercept") return undefined;
         return [];
       });
       const { save } = await import("@tauri-apps/plugin-dialog");
-      const { writeTextFile, readTextFile } = await import(
-        "@tauri-apps/plugin-fs"
-      );
+      const { readTextFile } = await import("@tauri-apps/plugin-fs");
 
       (readTextFile as any)
         .mockResolvedValueOnce("# Tab A")
@@ -587,13 +588,14 @@ describe("App Component Integration", () => {
       await nextTick();
       await new Promise((r) => setTimeout(r, 15));
 
+      (invoke as any).mockClear();
       menuHandler({ payload: "export_html" });
       await nextTick();
       await new Promise((r) => setTimeout(r, 15));
-      expect(writeTextFile).toHaveBeenCalledWith(
-        "/out/a.html",
-        expect.any(String),
-      );
+      expect(invoke).toHaveBeenCalledWith("save_file_atomic", {
+        path: "/out/a.html",
+        content: expect.any(String),
+      });
 
       // Open Tab B (becomes active), clear mocks, trigger export_again
       batchHandler({ payload: ["/docs/b.md"] });
@@ -601,7 +603,7 @@ describe("App Component Integration", () => {
       await new Promise((r) => setTimeout(r, 15));
 
       (save as any).mockClear();
-      (writeTextFile as any).mockClear();
+      (invoke as any).mockClear();
       (save as any).mockResolvedValueOnce(null); // Cancel fallback dialog
 
       menuHandler({ payload: "export_again" });
@@ -610,7 +612,10 @@ describe("App Component Integration", () => {
 
       // Tab B has no prior export -> must prompt instead of overwriting /out/a.html
       expect(save).toHaveBeenCalledTimes(1);
-      expect(writeTextFile).not.toHaveBeenCalled();
+      expect(invoke).not.toHaveBeenCalledWith(
+        "save_file_atomic",
+        expect.anything(),
+      );
     } finally {
       (window as any).__TAURI_INTERNALS__ = undefined;
     }
@@ -824,6 +829,53 @@ describe("App Component Integration", () => {
       menuHandler({ payload: "wrap_script_chevrons" });
       await nextTick();
       expect(wrapSelectionMock).toHaveBeenCalledWith("《", "》");
+    } finally {
+      (window as any).__TAURI_INTERNALS__ = undefined;
+    }
+  });
+
+  it("closes ContextMenu on Escape and syncs macOS Escape intercept surface", async () => {
+    (window as any).__TAURI_INTERNALS__ = {};
+    try {
+      const { invoke } = await import("@tauri-apps/api/core");
+      (invoke as any).mockClear();
+      const onClose = vi.fn();
+
+      const wrapper = mount(ContextMenu, {
+        props: {
+          target: {
+            node: {
+              name: "note.md",
+              path: "/docs/note.md",
+              isDirectory: false,
+            },
+            x: 24,
+            y: 40,
+          },
+          items: [{ label: "Rename", action: "rename" }],
+          onAction: vi.fn(),
+          onClose,
+        },
+      });
+      activeWrappers.push(wrapper);
+
+      expect(invoke).toHaveBeenCalledWith("set_macos_escape_intercept", {
+        active: true,
+      });
+
+      const esc = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      });
+      window.dispatchEvent(esc);
+      expect(esc.defaultPrevented).toBe(true);
+      expect(onClose).toHaveBeenCalledTimes(1);
+
+      wrapper.unmount();
+      expect(invoke).toHaveBeenCalledWith("set_macos_escape_intercept", {
+        active: false,
+      });
     } finally {
       (window as any).__TAURI_INTERNALS__ = undefined;
     }

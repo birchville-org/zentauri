@@ -1,5 +1,6 @@
 import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
+import { nextTick } from "vue";
 import HelpSystem from "./HelpSystem.vue";
 
 describe("HelpSystem Demo Chapters", () => {
@@ -57,5 +58,30 @@ describe("HelpSystem Demo Chapters", () => {
       content: expect.stringContaining("quadrantChart"),
     });
     expect(wrapper.emitted("close")).toBeTruthy();
+  });
+
+  it("documents Sanskrit & Hindi IAST Compose-Keys and OS layout opt-out in Scholarly & Math", async () => {
+    const wrapper = mount(HelpSystem, {
+      props: {
+        isOpen: true,
+      },
+    });
+
+    const scholarlyBtn = wrapper
+      .findAll("nav button")
+      .find((b) => b.text().includes("Scholarly & Math"));
+    expect(scholarlyBtn).toBeDefined();
+
+    await scholarlyBtn?.trigger("click");
+    await new Promise((r) => setTimeout(r, 40));
+    await nextTick();
+
+    const text = wrapper.text();
+    expect(text).toContain("Sanskrit & Hindi IAST Compose-Keys");
+    expect(text).toContain("-a => ā");
+    expect(text).toContain(".r => ṛ");
+    expect(text).toContain("~a => ã");
+    expect(text).toContain(".g => ġ");
+    expect(text).toContain("IAST-CH");
   });
 });

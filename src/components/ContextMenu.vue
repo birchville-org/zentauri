@@ -1,5 +1,10 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import {
+  createDismissableSurfaceKey,
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
 
 interface MenuItem {
   label?: string;
@@ -21,6 +26,7 @@ const props = defineProps<{
   onClose: () => void;
 }>();
 
+const contextMenuSurfaceKey = createDismissableSurfaceKey("context-menu");
 const menuRef = ref<HTMLDivElement>();
 
 function handleClick(action: string) {
@@ -39,20 +45,31 @@ function handleClickOutside(e: MouseEvent) {
   }
 }
 
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === "Escape" && props.target) {
+    e.preventDefault();
+    props.onClose();
+  }
+}
+
 onMounted(() => {
   document.addEventListener("click", handleClickOutside, true);
   document.addEventListener("contextmenu", handleClickOutside, true);
+  window.addEventListener("keydown", handleKeydown);
   positionMenu();
 });
 
 onBeforeUnmount(() => {
+  releaseDismissableSurface(contextMenuSurfaceKey);
   document.removeEventListener("click", handleClickOutside, true);
   document.removeEventListener("contextmenu", handleClickOutside, true);
+  window.removeEventListener("keydown", handleKeydown);
 });
 
 watch(
   () => props.target,
-  () => {
+  (target) => {
+    setDismissableSurface(contextMenuSurfaceKey, Boolean(target));
     nextTick(() => {
       positionMenu();
     });

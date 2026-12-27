@@ -1,14 +1,8 @@
 <script setup lang="ts">
 import { invoke } from "@tauri-apps/api/core";
-import {
-  exists,
-  mkdir,
-  readDir,
-  remove,
-  rename,
-  writeTextFile,
-} from "@tauri-apps/plugin-fs";
+import { exists, mkdir, readDir, remove, rename } from "@tauri-apps/plugin-fs";
 import { computed, onMounted, ref, watch } from "vue";
+import { saveFileAtomic } from "../lib/fileSave";
 import ContextMenu from "./ContextMenu.vue";
 import FileTreeNode, { type FileEntry } from "./FileTreeNode.vue";
 
@@ -236,7 +230,7 @@ async function handleRootCreateConfirm(payload: {
       return;
     }
     if (payload.type === "file") {
-      await writeTextFile(
+      await saveFileAtomic(
         fullPath,
         `# ${payload.name.replace(/\.md$/, "")}\n\n`,
       );

@@ -15,6 +15,10 @@ import {
   type CollationResult,
   computeCollationDiff,
 } from "../lib/diffCollation";
+import {
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
 import { renderMarkdown } from "../lib/markdown";
 
 interface PdfDocInfo {
@@ -1364,14 +1368,17 @@ function handleKeydown(e: KeyboardEvent) {
     }
   } else if (e.key === "Escape") {
     if (pendingAnnotation.value) {
+      e.preventDefault();
       cancelPendingAnnotation();
       return;
     }
     if (isAnnotateMode.value) {
+      e.preventDefault();
       isAnnotateMode.value = false;
       return;
     }
     if (selectedAnnotationId.value) {
+      e.preventDefault();
       selectedAnnotationId.value = null;
       return;
     }
@@ -1399,11 +1406,25 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+watch(
+  () =>
+    Boolean(
+      pendingAnnotation.value ||
+        isAnnotateMode.value ||
+        selectedAnnotationId.value,
+    ),
+  (active) => {
+    setDismissableSurface("pdf-qa-surface", active);
+  },
+  { immediate: true },
+);
+
 onMounted(() => {
   window.addEventListener("keydown", handleKeydown);
 });
 
 onBeforeUnmount(() => {
+  releaseDismissableSurface("pdf-qa-surface");
   window.removeEventListener("keydown", handleKeydown);
   if (syncRaf) cancelAnimationFrame(syncRaf);
   if (activeScrollerTimer) clearTimeout(activeScrollerTimer);

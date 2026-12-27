@@ -121,7 +121,18 @@ devo viṣṇuḥ = ⟪देवो⟫ ⟪विष्णुः⟫ = "Viṣṇu 
   - `⌥⌘H` (Option+Cmd+H): Toggle selection between **Harvard-Kyoto** (`kRSNaH`) and **Devanāgarī**.
   - `⌥⌘S` (Option+Cmd+S): Wrap or unwrap the current selection (or word under cursor) in `《...》` script chevrons.
   - **Script Mirror Pane (`Deva ⇄ IAST`):** Switch the preview pane between **HTML** and **Deva ⇄ IAST** to inspect the live read-only transliteration alongside the editor, choose the language profile (**Auto / Sanskrit / Hindi**, auto-detected from `lang: hi|sa` frontmatter and overridable per `::: hi` / `::: sa` block, supporting textbook Hindi-IAST with Nuktas, Candrabindu tilde vowels, and Ohala schwa deletion) and direction (**Auto / Deva → IAST / IAST → Deva**), toggle mixed-text scope between **`《...》` / Blocks** (default for mixed prose: converts only `《...》`, `⟪...⟫`, `::: sa`, `::: hi`, `::: iast`) and **Document** (1-click switch for pure Sanskrit/Hindi files, excluding `::: de ... :::` and `:de[...]`), copy the converted Markdown, or swap panes left/right (`⇄`).
-  - **Hindi Compose Shortcuts (`sanskrit-compose.ts`):** In addition to Sanskrit compose sequences, quick key sequences include velar nasal (`^n` → `ṅ`), nasal vowels (`~a` → `ã`, `ā~` → `ā̃`, `ī~` → `ī̃`, `ū~` → `ū̃`), Nukta characters (`.g` → `ġ`, `.k` → `ḵ`), textbook vocalic r (`,r` → `r̥`), and loan vowels (`^o` → `ô`, `^e` → `ê`).
+- **Sanskrit & Hindi IAST Compose Shortcuts (`sanskrit-compose.ts`):** For systems without a dedicated IAST OS keyboard layout, typing two characters consecutively in the editor replaces them with Unicode IAST (uppercase letters work identically, e.g. `-A` => `Ā`, `.R` => `Ṛ`):
+
+| Group | Sequences => Output |
+| :--- | :--- |
+| **Macrons (Long Vowels)** | `-a` => `ā`, `-i` => `ī`, `-u` => `ū` |
+| **Underdots (Retroflex, Liquids, Anusvāra, Visarga)** | `.r` => `ṛ`, `.l` => `ḷ`, `.m` => `ṃ`, `.h` => `ḥ`, `.t` => `ṭ`, `.d` => `ḍ`, `.n` => `ṇ`, `.s` => `ṣ` |
+| **Palatal, Velar & Long Vocalic Liquids** | `'s` => `ś`, `~n` => `ñ`, `^n` => `ṅ`, `~r` / `-ṛ` => `ṝ`, `~l` / `-ḷ` => `ḹ` |
+| **Hindi Nasal Vowels (Candrabindu)** | `~a` => `ã`, `~i` => `ĩ`, `~u` => `ũ`, `~e` => `ẽ`, `~o` => `õ`, `ā~` => `ā̃`, `ī~` => `ī̃`, `ū~` => `ū̃` |
+| **Hindi Nukta, Textbook `r̥` & Loan Vowels** | `.g` => `ġ`, `.k` => `ḵ`, `,r` => `r̥`, `^o` => `ô`, `^e` => `ê` |
+
+  - *Automatic Suppression:* Compose sequences are suppressed inside fenced/inline code, KaTeX math, footnotes (`[^...]`), strikethrough (`~~`), `--`/`..`, Markdown link targets (`](...)`), URLs, filesystem paths, and HTML tags.
+  - *Custom OS Layouts (e.g. `IAST-CH` or EasyUnicode):* If you already use a custom OS keyboard layout covering Sanskrit and Hindi, you can disable **Sanskrit Compose-Keys** under `⌘,` (**Settings -> Input & Philology**) and continue typing native Unicode directly.
 - **Footnotes & Definition Lists:**
   - Standard footnotes using `[^1]` inline and `[^1]: Footnote body` at the bottom.
   - Lexical definition lists via `Term\n: Definition`.

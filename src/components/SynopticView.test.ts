@@ -1,4 +1,4 @@
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import SynopticView from "./SynopticView.vue";
 
@@ -127,12 +127,18 @@ describe("SynopticView Component (Mode 2: Synoptic Edition & Master-JSON)", () =
   });
 
   it("triggers silent auto-repair feedback on save", async () => {
+    const { invoke } = await import("@tauri-apps/api/core");
     const wrapper = mount(SynopticView);
 
     const saveBtn = wrapper.find("button[title*='Master-JSON speichern']");
     expect(saveBtn.exists()).toBe(true);
 
     await saveBtn.trigger("click");
+    await flushPromises();
+    expect(invoke).toHaveBeenCalledWith("save_file_atomic", {
+      path: "/mock/path/book.json",
+      content: expect.any(String),
+    });
     expect(wrapper.text()).toContain("Auto-Repaired & Gespeichert");
   });
 });

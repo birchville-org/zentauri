@@ -2,8 +2,20 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { relaunch } from "@tauri-apps/plugin-process";
 import type { Update } from "@tauri-apps/plugin-updater";
-import { computed, onMounted, onUnmounted, ref, shallowRef, toRaw } from "vue";
+import {
+  computed,
+  onMounted,
+  onUnmounted,
+  ref,
+  shallowRef,
+  toRaw,
+  watch,
+} from "vue";
 import rawReleaseNotes from "../../RELEASE_NOTES.md?raw";
+import {
+  releaseDismissableSurface,
+  setDismissableSurface,
+} from "../lib/dismissableSurface";
 import { renderMarkdown } from "../lib/markdown";
 import { extractReleaseNotes } from "../lib/releaseNotesExtractor";
 import {
@@ -186,9 +198,18 @@ async function handleInstall() {
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === "Escape" && isVisible.value && !isInstalling.value) {
+    e.preventDefault();
     dismiss();
   }
 }
+
+watch(
+  () => isVisible.value && !isInstalling.value,
+  (active) => {
+    setDismissableSurface("update-notification", active);
+  },
+  { immediate: true },
+);
 
 onMounted(async () => {
   await refreshCurrentVersion();
@@ -202,6 +223,7 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
+  releaseDismissableSurface("update-notification");
   window.removeEventListener("keydown", handleKeydown);
   if (checkTimer) clearTimeout(checkTimer);
   if (intervalTimer) clearInterval(intervalTimer);
