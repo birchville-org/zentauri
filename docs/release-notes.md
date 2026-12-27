@@ -4,6 +4,13 @@ title: Release Notes
 
 # 🚀 Zentauri Release Notes
 
+### ZenTauri v2.4.0
+- **Atomic Persistence & Path-Boundary Hardening (`src-tauri/src/lib.rs`, `src/lib/fileSave.ts`, `capabilities/default.json`):** Replaced all direct frontend `writeTextFile` calls with the off-thread Rust command `save_file_atomic` (`.zentauri-tmp-*` temp file + `sync_all` + atomic `persist`, preserving file permissions), unified `validate_save_destination` and `authorize_write_destination` checks across both `save_file_atomic` and `export_pdf` (blocking non-absolute paths, `..` traversal, protected OS directories, sensitive dotfiles, and symlink escapes), removed `fs:write-all` from capabilities, filtered temp files in the workspace watcher, and registered server-side scope for workspaces, CWD, duplication, and drag-and-drop.
+- **WebView Shortcut & macOS Fullscreen `Escape` Hygiene (`lib.rs`, `macos_escape.rs`, `dismissableSurface.ts`):** Integrated `tauri-plugin-prevent-default` without colliding with editor/app shortcuts and added a scoped AppKit local `NSEvent` monitor on macOS so bare `Escape` dismisses active overlays (`Settings`, `HelpSystem`, `UpdateNotification`, `ContextMenu`, syntax catalog, inline tree edits, PDF QA surfaces, Vim mode focus) before exiting native fullscreen.
+- **Compose-Keys Documentation & Suppression Guards (`sanskrit-compose.ts`, `helpContent.ts`, `Settings.vue`, `user-guide.md`):** Added the complete Sanskrit & Hindi IAST Compose-Key table and custom OS keyboard layout (`IAST-CH`) opt-out note across In-App Help, Settings, and the User Guides, and suppressed Compose triggers inside `--`/`..`, Markdown link targets, HTML tags, URLs, and filesystem paths.
+
+---
+
 ### ZenTauri v2.3.1
 - **Rust Uppercase IAST Fix (`src-tauri/src/lib.rs`, `test_features.rs`):** Lowercase `Scheme::Iast` input before calling `vidyut-lipi` so capitalized Sanskrit/IAST words (`Chandas` → `छन्दस्`, `Gāyatrī` → `गायत्री`, `Śikhariṇī` → `शिखरिणी`) convert cleanly without leaking Latin initials, while keeping `Scheme::HarvardKyoto` strictly case-sensitive.
 - **Explicit `《...》` Chevrons for IAST & Marked-Scope Script Mirror (`scriptMirror.ts`, `PreviewPaneBar.vue`, `App.vue`, `markdown.ts`, `typstConverter.ts`):** Switched the Mode 1 Script Mirror (`Deva ⇄ IAST`) default scope to **`《...》` / Blöcke** (`marked`) so mixed-language Markdown prose stays untouched and `Auto` direction detection evaluates only marked runs (`《...》`, `⟪...⟫`, `::: sa|hi|iast`). Balanced non-Devanāgarī chevrons strip delimiters in HTML preview, Standalone HTML, Script Mirror, `:sig[...]`/`:mark[...]`, and Typst PDF without altering Latin body fonts, while remaining visible in the editor. Added `⌥⌘S` (`CmdOrCtrl+Alt+S`) to wrap/unwrap script chevrons.

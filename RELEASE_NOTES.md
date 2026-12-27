@@ -1,3 +1,15 @@
+# Release Notes — ZenTauri v2.4.0
+
+ZenTauri v2.4.0 is a minor release delivering **Stage 1 of the Core Architecture Hardening** (atomic backend file persistence, unified path/symlink boundaries, WebView shortcut hygiene, and macOS native fullscreen `Escape` handling) alongside **complete Sanskrit & Hindi IAST Compose-Key documentation** and extended false-trigger suppression.
+
+## Highlights & Improvements (v2.4.0)
+
+* **Atomic Persistence & Path-Boundary Hardening (`src-tauri/src/lib.rs`, `src/lib/fileSave.ts`, `src-tauri/capabilities/default.json`):** Replaced all 7 direct frontend `writeTextFile` calls across `App.vue`, `SynopticView.vue`, `WorkspaceFolderSection.vue`, and `FileTreeNode.vue` with the off-thread Rust `save_file_atomic` command (`.zentauri-tmp-*` temp file + `sync_all` + `tempfile::NamedTempFile::persist`, preserving existing permissions), extended atomic writes and `validate_save_destination` / `authorize_write_destination` checks to `export_pdf`, removed `fs:write-all` in favor of `fs:allow-mkdir`/`allow-remove`/`allow-rename`, filtered `.zentauri-tmp-*` in the workspace watcher, and enforced server-side scope registration on workspace watch, CWD, duplication, and drag-and-drop.
+* **WebView Shortcut & macOS Fullscreen `Escape` Hygiene (`src-tauri/src/lib.rs`, `src-tauri/src/macos_escape.rs`, `src/lib/dismissableSurface.ts`):** Added `tauri-plugin-prevent-default` with collision-free flags (`CARET_BROWSING`, `DOWNLOADS`, `SOURCE`, `F3`; release builds additionally block `RELOAD`, `DEV_TOOLS`, `Cmd+R`, `Cmd+Shift+R`, `F12`, `Cmd+Alt+I` while preserving `Find`/`Ctrl+G`, `Print`/`Cmd+P`, `Open`, `Shift+Tab`, and context menus). Added a scoped macOS AppKit `NSEvent` local monitor preventing bare `Escape` from exiting native fullscreen while modals, `ContextMenu`, syntax catalog, tree edits, PDF annotation overlays, or Vim focus are active, plus `Escape` handling in `ContextMenu.vue`.
+* **Compose-Keys Documentation & Suppression Hardening (`sanskrit-compose.ts`, `helpContent.ts`, `Settings.vue`, `docs/**/user-guide.md`, `docs/**/roadmap.md`, `BACKLOG.md`):** Added the complete Sanskrit & Hindi IAST Compose-Key reference table and custom OS layout (`IAST-CH`) opt-out notes to In-App Help, Settings, and both User Guides, suppressed triggers inside `--`/`..`, Markdown link targets, HTML tags, URLs, and filesystem paths, and updated Backlog/Roadmap/Architecture docs to v2.4.0.
+
+---
+
 # Release Notes — ZenTauri v2.3.1
 
 ZenTauri v2.3.1 is a patch release fixing uppercase IAST transliteration in Rust, switching the Mode 1 Script Mirror (`Deva ⇄ IAST`) to explicit `《...》` / container-block scoping by default, unifying balanced chevron delimiter stripping for pure IAST without Devanāgarī fonts, adding the `⌥⌘S` shortcut, and upgrading the app header, EditorRibbon, PreviewPaneBar, and split pane to overlap-free responsive layouts down to 320 px iPhone widths.
